@@ -1,0 +1,44 @@
+@api = https://localhost:7000/graphql
+# El token se obtiene con el login de la HU-01 (https://localhost:7068/graphql)
+@token = PEGAR_TOKEN_AQUI
+
+### Ping
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "{ ping }" }
+
+### Sprints
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarSprints { idSprint nombre estado capacidad puntosComprometidos compromisoConfirmado } }" }
+
+### Planificación de un Sprint (3 consultas en una sola petición)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "query($id: Int!) { obtenerSprint(idSprint: $id) { nombre objetivo capacidad puntosComprometidos } listarHistoriasSprint(idSprint: $id) { codigo estimacion } listarHistoriasDisponibles(idSprint: $id) { idHistoria codigo estimacion seleccionable motivo } }", "variables": { "id": 3 } }
+
+### Agregar historia al Sprint (rol Scrum Master, Product Owner o Administrador)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { agregarHistoriaSprint(idSprint: 3, idHistoria: 7) }" }
+
+### Quitar historia del Sprint
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { quitarHistoriaSprint(idSprint: 3, idHistoria: 7) }" }
+
+### Confirmar el compromiso del Sprint
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { confirmarCompromisoSprint(idSprint: 3) }" }
