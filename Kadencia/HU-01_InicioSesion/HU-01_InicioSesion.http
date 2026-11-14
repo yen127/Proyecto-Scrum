@@ -1,0 +1,13 @@
+@api = https://localhost:7068/graphql
+
+### Ping
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "{ ping }" }
+
+### Login
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "mutation { login(input: { email: \"luis.vargas@kadencia.cr\", password: \"Kadencia123\" }) { token user { id nombre rol } } }" }
