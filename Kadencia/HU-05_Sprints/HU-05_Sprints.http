@@ -1,0 +1,59 @@
+@api = https://localhost:7036/graphql
+# Token: login de la HU-01 (https://localhost:7068/graphql) con sofia.rojas@kadencia.cr (Administrador, id 13)
+# o con un usuario que tenga el rol Scrum Master. Pegarlo aquí SIN la palabra "Bearer".
+@token = PEGAR_TOKEN_AQUI
+
+### Ping (no necesita token)
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "{ ping }" }
+
+### Proyectos para el selector
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarProyectos { idProyecto codigo nombre estado } }" }
+
+### Sprints de un proyecto (cambiar idProyecto) con su resumen
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarSprints(idProyecto: 2) { idSprint numero nombre objetivo fechaInicio fechaFin capacidad estado compromisoConfirmado puntosComprometidos cantidadHistorias historiasTerminadas cantidadTareas horasEstimadas diasTotales diasTranscurridos } }" }
+
+### Crear Sprint (queda "Planificado")
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($i: SprintInput!) { crearSprint(input: $i) }", "variables": { "i": { "idProyecto": 2, "nombre": "Sprint 1", "objetivo": "Dejar listo el login y la gestión de usuarios.", "fechaInicio": "2026-11-16", "fechaFin": "2026-11-27", "capacidad": 20 } } }
+
+### Crear Sprint con fechas inválidas (debe responder: la fecha de fin debe ser posterior)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($i: SprintInput!) { crearSprint(input: $i) }", "variables": { "i": { "idProyecto": 2, "nombre": "Sprint X", "objetivo": "Prueba", "fechaInicio": "2026-11-27", "fechaFin": "2026-11-16", "capacidad": 20 } } }
+
+### Editar Sprint (cambiar idSprint)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($id: Int!, $i: SprintInput!) { editarSprint(idSprint: $id, input: $i) }", "variables": { "id": 1, "i": { "nombre": "Sprint 1", "objetivo": "Login, usuarios y proyectos funcionando.", "fechaInicio": "2026-11-16", "fechaFin": "2026-11-27", "capacidad": 24 } } }
+
+### Iniciar Sprint (antes hay que confirmar el compromiso en la HU-06)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { iniciarSprint(idSprint: 1) }" }
+
+### Cerrar Sprint (las historias no terminadas regresan al Product Backlog)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { cerrarSprint(idSprint: 1) }" }
