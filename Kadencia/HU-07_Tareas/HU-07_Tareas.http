@@ -1,0 +1,82 @@
+@api = https://localhost:7081/graphql
+# Token: login de la HU-01 (https://localhost:7068/graphql). Pegarlo aquí SIN la palabra "Bearer".
+#   - sofia.rojas@kadencia.cr (Administrador, id 13) puede hacer todo.
+#   - karla.jimenez@kadencia.cr (Miembro del equipo, id 16) solo crea tareas para sí misma y actualiza las suyas
+#     (antes hay que agregarla al proyecto en la pantalla Proyectos).
+@token = PEGAR_TOKEN_AQUI
+
+### Ping (no necesita token)
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "{ ping }" }
+
+### Sprints para el selector
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarSprints { idSprint idProyecto nombreProyecto nombre estado fechaInicio fechaFin } }" }
+
+### Historias del Sprint, responsables posibles e historial (cambiar idSprint)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarHistoriasSprint(idSprint: 1) { idHistoria codigo descripcion } listarResponsables(idSprint: 1) { idUsuario nombre rol } listarHistorial(idSprint: 1) { codigo usuario accion detalle fecha } }" }
+
+### Tareas del Sprint (todas)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarTareas(idSprint: 1) { idTarea codigo titulo codigoHistoria responsable estado estimacionHoras horasReales horasRestantes fechaEntrega situacionEntrega bloqueada } }" }
+
+### Solo mis tareas (las asignadas al usuario del token)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarTareas(idSprint: 1, soloMias: true) { codigo titulo estado horasRestantes } }" }
+
+### Crear tarea (la historia debe estar en el Sprint; el responsable debe ser miembro del proyecto)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($i: TareaInput!) { crearTarea(input: $i) }", "variables": { "i": { "idSprint": 1, "idHistoria": 1, "titulo": "Crear la pantalla de login", "idResponsable": 13, "estimacionHoras": 4, "estado": "Pendiente", "fechaEntrega": "2026-11-25T17:00", "preavisoHoras": 24 } } }
+
+### Crear tarea con estimación inválida (debe responder: entre 1 y 16 horas)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($i: TareaInput!) { crearTarea(input: $i) }", "variables": { "i": { "idSprint": 1, "idHistoria": 1, "titulo": "Tarea gigante", "idResponsable": 13, "estimacionHoras": 40, "estado": "Pendiente", "preavisoHoras": 24 } } }
+
+### Editar tarea (cambiar idTarea)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($id: Int!, $i: TareaInput!) { editarTarea(idTarea: $id, input: $i) }", "variables": { "id": 1, "i": { "titulo": "Crear la pantalla de login con validaciones", "idResponsable": 13, "estimacionHoras": 6, "fechaEntrega": "2026-11-26T17:00", "preavisoHoras": 24 } } }
+
+### Actualizar avance (estado, horas restantes, horas reales acumuladas, evidencia y comentario)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($id: Int!, $a: AvanceInput!) { actualizarAvanceTarea(idTarea: $id, input: $a) }", "variables": { "id": 1, "a": { "estado": "En progreso", "horasRestantes": 3, "horasReales": 2.5, "evidenciaUrl": "https://github.com/equipo/kadencia/commit/9f2c1e", "comentario": "Falta validar el bloqueo por intentos." } } }
+
+### Horas restantes negativas (debe responder: no pueden ser negativas)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($id: Int!, $a: AvanceInput!) { actualizarAvanceTarea(idTarea: $id, input: $a) }", "variables": { "id": 1, "a": { "estado": "En progreso", "horasRestantes": -2, "horasReales": 3 } } }
+
+### Eliminar tarea (solo Scrum Master / Administrador; sin horas registradas ni impedimentos)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { eliminarTarea(idTarea: 1) }" }
