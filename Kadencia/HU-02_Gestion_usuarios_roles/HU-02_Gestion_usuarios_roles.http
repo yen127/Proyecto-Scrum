@@ -1,0 +1,43 @@
+@api = http://localhost:5265/graphql
+# Token: login de la HU-01 (http://localhost:5161/graphql) con sofia.rojas@kadencia.cr (Administrador)
+@token = PEGAR_TOKEN_AQUI
+
+### Ping
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "{ ping }" }
+
+### Roles disponibles (no pide token)
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "{ listarRoles { id nombre } }" }
+
+### Usuarios para la pantalla de gestión
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ usuariosGestion { idUsuario nombre correo activo bloqueado roles idsRoles } }" }
+
+### Crear usuario con dos roles (usar ids de listarRoles)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($i: CrearUsuarioInput!) { crearUsuario(input: $i) }", "variables": { "i": { "nombre": "María Fernández", "correo": "maria.fernandez@kadencia.cr", "password": "Temporal2026", "idRol": 1, "idsRoles": [1, 3] } } }
+
+### Editar usuario (nombre, correo y roles)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($i: EditarUsuarioInput!) { editarUsuario(idUsuario: 20, input: $i) }", "variables": { "i": { "nombre": "María Fernández Solís", "correo": "maria.fernandez@kadencia.cr", "idsRoles": [3] } } }
+
+### Desactivar (activo false) / activar (true)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { cambiarEstadoUsuario(idUsuario: 20, activo: false) }" }
