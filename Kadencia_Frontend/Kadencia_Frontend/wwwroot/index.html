@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kadencia - Inicio</title>
+    <link rel="icon" type="image/png" href="img/logo.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+    <link rel="stylesheet" href="css/styles.css?v=20261109f">
+</head>
+<body>
+    <script>
+        let ok = false;
+        try { const u = JSON.parse(localStorage.getItem('kadencia_user') || 'null'); ok = !!u && (localStorage.getItem('kadencia_demo') === '1' || !u.exp || u.exp * 1000 > Date.now()); } catch (e) {}
+        location.replace(ok ? 'dashboard.html' : 'login.html');
+    </script>
+</body>
+</html>
