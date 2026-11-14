@@ -1,0 +1,72 @@
+@api = http://localhost:5231/graphql
+# Token: login de la HU-01 (http://localhost:5161/graphql) con ana.solano@kadencia.cr (Product Owner)
+@token = PEGAR_TOKEN_AQUI
+
+### Ping
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "{ ping }" }
+
+### Proyectos
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarProyectos { idProyecto codigo nombre } }" }
+
+### Product Backlog de un proyecto (con sus criterios)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "query($p: Int!) { productBacklog(idProyecto: $p) { idHistoria codigo comoRol quiero paraBeneficio prioridad estimacion estado ordenBacklog aprobacion criterios { idCriterio descripcion aprobado cumplido } } }", "variables": { "p": 1 } }
+
+### Crear historia (PO / Administrador)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($i: HistoriaInput!) { crearHistoria(input: $i) }", "variables": { "i": { "idProyecto": 1, "comoRol": "estudiante", "quiero": "descargar mi horario en PDF", "paraBeneficio": "tenerlo a mano sin conexión", "prioridad": "Media", "estimacion": 3, "esCritica": false, "criterios": ["El PDF incluye cursos, grupos, aulas y horario.", "El archivo se descarga con el nombre del periodo."] } } }
+
+### Subir una posición (direccion -1) / bajar (1)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { moverHistoria(idHistoria: 1, direccion: -1) }" }
+
+### Aprobar historia
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { aprobarHistoria(idHistoria: 1) }" }
+
+### Pedir ajustes
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { solicitarAjustes(idHistoria: 1, observaciones: \"Falta precisar el beneficio para el usuario.\") }" }
+
+### Miembro: marcar criterio cumplido con evidencia (historia En Sprint)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { marcarCriterioCumplido(idCriterio: 1, evidenciaUrl: \"https://drive.google.com/captura.png\") }" }
+
+### PO: validar (aceptado true) o rechazar (false) la evidencia
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { validarCriterio(idCriterio: 1, aceptado: true) }" }
+
+### PO: aceptar la historia terminada
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { aceptarHistoria(idHistoria: 1) }" }
