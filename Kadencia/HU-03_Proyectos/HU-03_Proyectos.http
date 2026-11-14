@@ -1,0 +1,44 @@
+@api = http://localhost:5046/graphql
+# Token: login de la HU-01 (http://localhost:5161/graphql) con ana.solano@kadencia.cr (Product Owner)
+@token = PEGAR_TOKEN_AQUI
+
+### Ping
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "{ ping }" }
+
+### Proyectos (todos) con sus miembros
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarProyectos { idProyecto codigo nombre fechaInicio fechaFin estado productOwner scrumMaster cantidadMiembros miembros { idUsuario nombre rol } } }" }
+
+### Mis proyectos (donde participa el usuario del token)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarProyectos(soloMios: true) { codigo nombre miRol } }" }
+
+### Usuarios y roles para el formulario
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarUsuariosAsignables { idUsuario nombre roles } listarRolesProyecto }" }
+
+### Crear proyecto (cambiar los idUsuario por los reales de listarUsuariosAsignables)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($i: ProyectoInput!) { crearProyecto(input: $i) }", "variables": { "i": { "nombre": "Kadencia", "descripcion": "Gestión de proyectos SCRUM", "fechaInicio": "2026-09-01", "fechaFin": "2026-12-15", "estado": "Activo", "miembros": [ { "idUsuario": 3, "rol": "Product Owner" }, { "idUsuario": 4, "rol": "Scrum Master" }, { "idUsuario": 5, "rol": "Developer" } ] } } }
+
+### Cerrar proyecto (o "Activo" para reabrir)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { cambiarEstadoProyecto(idProyecto: 1, estado: \"Cerrado\") }" }
