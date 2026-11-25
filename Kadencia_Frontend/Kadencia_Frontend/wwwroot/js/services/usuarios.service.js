@@ -1,6 +1,6 @@
 // HU-02 · Usuarios y roles
 // Cada función = una query/mutation de la API HU-02_Gestion_usuarios_roles (puerto 7206)
-import { fetchGraphQL } from '../api.js?v=20261109f';
+import { fetchGraphQL } from '../api.js?v=20261124a';
 
 // Lista simple (se mantiene por compatibilidad)
 export async function listarUsuarios() {

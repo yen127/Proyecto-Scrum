@@ -1,5 +1,5 @@
 // HU-07 · Gestión de tareas (API HU-07_Tareas, puerto 7081)
-import { fetchGraphQL } from '../api.js?v=20261109f';
+import { fetchGraphQL } from '../api.js?v=20261124a';
 
 const TAREA = `idTarea codigo titulo idHistoria codigoHistoria descripcionHistoria idResponsable responsable estado
                estimacionHoras horasReales horasRestantes fechaEntrega fechaEntregaReal preavisoHoras

@@ -23,7 +23,7 @@ export function limpiarSesionLocal() {
 export async function fetchGraphQL(hu, query, variables = {}) {
     let response;
     try {
-        response = await fetch(`/api/${hu}/graphql`, {
+        response = await fetch(`api/${hu}/graphql`, {
             method: 'POST',
             credentials: 'same-origin',                 // manda la cookie de sesión (HttpOnly)
             headers: { 'Content-Type': 'application/json', 'X-Kadencia': '1' },

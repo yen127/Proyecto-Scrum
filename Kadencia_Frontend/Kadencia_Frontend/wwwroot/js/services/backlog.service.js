@@ -1,5 +1,5 @@
 // HU-04 · Product Backlog (API HU-04_Historias_Usuario, puerto 7181)
-import { fetchGraphQL } from '../api.js?v=20261109f';
+import { fetchGraphQL } from '../api.js?v=20261124a';
 
 const HISTORIA = `idHistoria codigo comoRol quiero paraBeneficio descripcion prioridad estimacion
   estado ordenBacklog esCritica aprobacion observacionesAjuste aprobadoPor aprobadoEn nombreSprint

@@ -1,5 +1,5 @@
 // HU-06 · Sprint Backlog (API HU-06_Historias_Sprints, puerto 7000)
-import { fetchGraphQL } from '../api.js?v=20261109f';
+import { fetchGraphQL } from '../api.js?v=20261124a';
 
 const SPRINT = `idSprint idProyecto nombreProyecto nombre objetivo fechaInicio fechaFin
                 capacidad estado compromisoConfirmado fechaCompromiso puntosComprometidos cantidadHistorias`;

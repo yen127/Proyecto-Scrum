@@ -5,8 +5,8 @@
 //  - Vista de miembro: solo "Mis proyectos".
 //  En modo demo no se hace nada: la pantalla usa datos de ejemplo.
 // =====================================================================
-import { isDemo } from '../api.js?v=20261109f';
-import * as api from '../services/proyectos.service.js?v=20261109f';
+import { isDemo } from '../api.js?v=20261124a';
+import * as api from '../services/proyectos.service.js?v=20261124a';
 
 const K = window.Kadencia;
 

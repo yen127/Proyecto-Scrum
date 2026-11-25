@@ -5,8 +5,8 @@
 //  (crear, editar, activar, desactivar).
 //  En modo demo, o para un miembro ("Mi perfil"), no se hace nada.
 // =====================================================================
-import { isDemo } from '../api.js?v=20261109f';
-import * as api from '../services/usuarios.service.js?v=20261109f';
+import { isDemo } from '../api.js?v=20261124a';
+import * as api from '../services/usuarios.service.js?v=20261124a';
 
 const K = window.Kadencia;
 

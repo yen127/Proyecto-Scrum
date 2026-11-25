@@ -5,8 +5,8 @@
 //  (agregar, quitar, confirmar, cambiar de Sprint).
 //  En modo demo no se hace nada: la pantalla funciona con datos de ejemplo.
 // =====================================================================
-import { isDemo } from '../api.js?v=20261109f';
-import * as api from '../services/sprintBacklog.service.js?v=20261109f';
+import { isDemo } from '../api.js?v=20261124a';
+import * as api from '../services/sprintBacklog.service.js?v=20261124a';
 
 const K = window.Kadencia;
 

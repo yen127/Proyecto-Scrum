@@ -21,10 +21,10 @@ async function llamar(ruta, cuerpo) {
 
 // Devuelve { id, nombre, email, rol, exp }. El token se queda en el servidor.
 export async function login(email, password) {
-    const { user } = await llamar('/auth/login', { email, password });
+    const { user } = await llamar('auth/login', { email, password });
     return user;
 }
 
 export async function logout() {
-    try { await llamar('/auth/logout'); } catch { /* si no responde, igual se limpia lo local */ }
+    try { await llamar('auth/logout'); } catch { /* si no responde, igual se limpia lo local */ }
 }

@@ -1,6 +1,6 @@
 // HU-05 · Gestión de Sprints (API HU-05_Sprints, puerto 7036)
 // Cada función = una query/mutation de esa API. fetchGraphQL('hu05', ...) la llama por el servidor del frontend.
-import { fetchGraphQL } from '../api.js?v=20261109f';
+import { fetchGraphQL } from '../api.js?v=20261124a';
 
 const SPRINT = `idSprint idProyecto nombreProyecto numero nombre objetivo fechaInicio fechaFin capacidad estado
                 compromisoConfirmado puntosComprometidos cantidadHistorias historiasTerminadas cantidadTareas

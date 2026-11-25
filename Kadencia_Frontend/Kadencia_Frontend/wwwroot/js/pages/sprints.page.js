@@ -5,7 +5,7 @@
 //  (cambiar de proyecto, crear, editar, iniciar, cerrar).
 //  En modo demo no se hace nada: la pantalla funciona con datos de ejemplo.
 // =====================================================================
-import { isDemo } from '../api.js?v=20261109f';
+import { isDemo } from '../api.js?v=20261124a';
 import * as api from '../services/sprints.service.js?v=20261112a';
 
 const K = window.Kadencia;

@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 // =====================================================================
 //  Kadencia_Frontend · sirve las páginas y guarda la sesión en el SERVIDOR
@@ -36,14 +37,60 @@ var app = builder.Build();
 var apis = builder.Configuration.GetSection("Apis").Get<Dictionary<string, string>>()
            ?? throw new InvalidOperationException("Falta la sección 'Apis' en appsettings.json");
 
+app.UseSession();
+
+// --------------------------- Protección de rutas ---------------------------
+// El SERVIDOR decide si entrega cada página .html, antes de mandar el archivo:
+//  - Sin sesión válida (token en la sesión y sin vencer) -> login.html
+//  - Stakeholder / Cliente -> solo sprint-review.html
+//  - seguridad.html -> solo Scrum Master, Product Owner, Administrador o SuperUsuario
+// Escribir la dirección de una página o editar el localStorage ya no basta para verla.
+// (Además, cada API revisa el rol con [Authorize] antes de devolver datos.)
+app.Use(async (ctx, next) =>
+{
+    var ruta = ctx.Request.Path.Value?.ToLowerInvariant() ?? "/";
+    var esPagina = ruta == "/" || ruta.EndsWith(".html");
+    if (!esPagina || ruta == "/login.html") { await next(); return; }
+
+    var usuario = ctx.Session.GetString("usuario");
+    if (usuario is null || ctx.Session.GetString("token") is null || SesionVencida(ctx))
+    {
+        // Si traía la cookie de sesión, la sesión venció; si no, nunca inició sesión
+        var vencida = ctx.Request.Cookies.ContainsKey("Kadencia.Sesion") && ruta is not ("/" or "/index.html");
+        ctx.Session.Clear();
+        ctx.Response.Headers["Cache-Control"] = "no-store";
+        ctx.Response.Redirect(vencida ? "login.html?expirada=1" : "login.html?sesion=0");
+        return;
+    }
+
+    var rol = "";
+    try { rol = JsonNode.Parse(usuario)?["rol"]?.ToString() ?? ""; } catch { /* rol vacío */ }
+    var esCliente = Regex.IsMatch(rol, "stakeholder|cliente", RegexOptions.IgnoreCase);
+    var esGestion = !esCliente && Regex.IsMatch(rol, @"scrum|admin|superusuario|product owner|\bpo\b", RegexOptions.IgnoreCase);
+
+    string? destino = null;
+    if (ruta is "/" or "/index.html") destino = esCliente ? "sprint-review.html" : "dashboard.html";
+    else if (esCliente && ruta != "/sprint-review.html") destino = "sprint-review.html";
+    else if (ruta == "/seguridad.html" && !esGestion) destino = "dashboard.html";
+
+    if (destino is not null) { ctx.Response.Redirect(destino); return; }
+
+    ctx.Response.OnStarting(() => { ctx.Response.Headers["Cache-Control"] = "no-store"; return Task.CompletedTask; });
+    await next();
+});
+
 // Archivos estáticos (HTML, CSS, JS, imágenes)
 app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions
 {
-    // El navegador siempre pregunta si el archivo cambió antes de usar su copia guardada
-    OnPrepareResponse = ctx => ctx.Context.Response.Headers["Cache-Control"] = "no-cache"
+    // El navegador siempre pregunta si el archivo cambió antes de usar su copia guardada.
+    // Las páginas protegidas ya llevan "no-store" (no se guardan: el botón Atrás no las muestra tras cerrar sesión).
+    OnPrepareResponse = ctx =>
+    {
+        if (!ctx.Context.Response.Headers.ContainsKey("Cache-Control"))
+            ctx.Context.Response.Headers["Cache-Control"] = "no-cache";
+    }
 });
-app.UseSession();
 
 // ----------------------------- Inicio de sesión -----------------------------
 app.MapPost("/auth/login", async (HttpContext ctx, IHttpClientFactory http) =>

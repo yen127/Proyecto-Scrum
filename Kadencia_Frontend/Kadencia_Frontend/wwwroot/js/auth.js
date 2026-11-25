@@ -1,4 +1,4 @@
-import { login } from './services/auth.service.js?v=20261109f';
+import { login } from './services/auth.service.js?v=20261124a';
 
 const LANDING = { s: 'sprint-review.html' };
 const landingFor = (rol) => /stakeholder|cliente/i.test(rol || '') ? LANDING.s : 'dashboard.html';
@@ -12,11 +12,18 @@ function saveSession(user, demo = false) {
     else localStorage.removeItem('kadencia_demo');
 }
 
-// Si ya hay sesión vigente, no mostrar el login
+// Si ya hay sesión vigente, no mostrar el login.
+// Si el servidor nos mandó aquí (?expirada o ?sesion=0), no hay sesión en el servidor:
+// se borran los datos de pantalla para no rebotar entre páginas.
 try {
-    const u = JSON.parse(localStorage.getItem('kadencia_user') || 'null');
-    const vigente = u && (localStorage.getItem('kadencia_demo') === '1' || !u.exp || u.exp * 1000 > Date.now());
-    if (vigente && !new URLSearchParams(location.search).get('expirada')) location.replace(landingFor(u.rol));
+    const q = new URLSearchParams(location.search);
+    if (q.get('expirada') || q.get('sesion')) {
+        ['kadencia_user', 'kadencia_demo', 'kadencia_token'].forEach(k => localStorage.removeItem(k));
+    } else {
+        const u = JSON.parse(localStorage.getItem('kadencia_user') || 'null');
+        const vigente = u && (!u.exp || u.exp * 1000 > Date.now());
+        if (vigente) location.replace(landingFor(u.rol));
+    }
 } catch (e) { /* sin acceso a localStorage */ }
 
 // Aviso si se llegó aquí porque la sesión venció
@@ -62,7 +69,7 @@ document.getElementById('loginForm')?.addEventListener('submit', async (e) => {
     } catch (error) {
         const offline = /No se pudo conectar/.test(error.message); // la API de login no responde
         errorDiv.textContent = '✕ ' + (offline
-            ? 'No se pudo conectar con el servidor. Verifica que la API esté corriendo o usa el modo demo.'
+            ? 'No se pudo conectar con el servidor. Inténtalo de nuevo en unos segundos.'
             : error.message);
         errorDiv.style.display = 'flex';
         if (!offline) passInput.classList.add('err');

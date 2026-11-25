@@ -6,7 +6,7 @@
 //  El miembro del equipo ve solo SUS tareas; el Scrum Master / Administrador, todas.
 //  En modo demo no se hace nada: la pantalla funciona con datos de ejemplo.
 // =====================================================================
-import { isDemo } from '../api.js?v=20261109f';
+import { isDemo } from '../api.js?v=20261124a';
 import * as api from '../services/tareas.service.js?v=20261114a';
 
 const K = window.Kadencia;

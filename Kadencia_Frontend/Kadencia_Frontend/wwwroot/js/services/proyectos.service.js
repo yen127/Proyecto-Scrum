@@ -1,5 +1,5 @@
 // HU-03 · Gestión de proyectos (API HU-03_Proyectos, puerto 7251)
-import { fetchGraphQL } from '../api.js?v=20261109f';
+import { fetchGraphQL } from '../api.js?v=20261124a';
 
 const PROYECTO = `idProyecto codigo nombre descripcion fechaInicio fechaFin estado productOwner scrumMaster
   cantidadMiembros historias historiasTerminadas sprintActivo miRol

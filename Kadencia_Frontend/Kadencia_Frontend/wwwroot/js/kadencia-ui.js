@@ -11,7 +11,7 @@
 
 (function(){'use strict';
 /* ===== Versión de la pantalla (cambiarla también en el ?v= de los .html) ===== */
-const KADENCIA_VERSION='20261109e';
+const KADENCIA_VERSION='20261124a';
 /* ===== Sesión ===== */
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const SESSION=(()=>{try{return JSON.parse(LS.get('kadencia_user')||'null')}catch(e){return null}})();
@@ -42,7 +42,7 @@ function logout(){
   // Borra la sesión en el servidor (token incluido) y los datos de pantalla del navegador
   const fin=()=>{['kadencia_token','kadencia_user','kadencia_demo'].forEach(LS.del);location.href='login.html'};
   if(IS_DEMO)return fin();
-  fetch('/auth/logout',{method:'POST',credentials:'same-origin',headers:{'X-Kadencia':'1'},keepalive:true}).catch(()=>{}).finally(fin);
+  fetch('auth/logout',{method:'POST',credentials:'same-origin',headers:{'X-Kadencia':'1'},keepalive:true}).catch(()=>{}).finally(fin);
 }
 
 /* ===== Tema claro/oscuro ===== */
@@ -217,8 +217,8 @@ function shell(_view,hu,crumb,body){
   const nav=NAV[v].map(n=>n.length===1?`<div class="grp">${n[0]}</div>`:`<a href="${href(n[0])}" class="${n[0]===hu?'on':''}"${n[0]===hu?' aria-current="page"':''}>${n[2]}<span>${n[1]}</span></a>`).join('');
   const w=[initials(SESSION.nombre),SESSION.nombre||'Usuario',SESSION.rol||''];
   return `<div class="app"><aside class="side"><div class="brand">${LOGO}<span>Kadencia</span></div>${nav}
-   <div class="who">${av(w[0],avc[w[0]])}<div><div style="color:#fff;font-weight:700">${w[1]}</div><div>${w[2]}</div></div></div><div class="ver" title="Si no ves esta versión, recarga con Ctrl + F5">Versión 09/11/2026 · ${IS_DEMO?'modo demo':'conectada a la API'}</div></aside>
-   <div class="main"><header class="top"><button class="menu-btn" data-menu aria-label="Abrir menú"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="crumb">${crumb}</div><div class="sp">${ctxSelects()}<span class="pill p-acc">Día 8 de 10</span>${IS_DEMO?'<span class="pill p-warn demo-pill">Modo demo</span>':''}<button class="btn sm theme-btn" data-theme-toggle aria-label="Cambiar tema"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button><button class="btn sm logout">Cerrar sesión</button></div></header>
+   <div class="who">${av(w[0],avc[w[0]])}<div><div style="color:#fff;font-weight:700">${w[1]}</div><div>${w[2]}</div></div></div><div class="ver" title="Si no ves esta versión, recarga con Ctrl + F5">Versión 24/11/2026 · ${IS_DEMO?'modo demo':'conectada a la API'}</div></aside>
+   <div class="main"><header class="top"><button class="menu-btn" data-menu aria-label="Abrir menú"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="crumb">${crumb}</div><div class="sp">${IS_DEMO?'<span class="pill p-warn demo-pill">Modo demo</span>':''}<button class="btn sm theme-btn" data-theme-toggle aria-label="Cambiar tema"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button><button class="btn sm logout">Cerrar sesión</button></div></header>
    <div class="screen">${ctxBar(hu)}${body}</div></div>${bnav(view,hu)}<div class="scrim" data-menu></div></div>`;
 }
 
@@ -271,7 +271,7 @@ const esYo=u=>String(u.idUsuario)===String(SESSION.id)||(SESSION.email&&u.correo
 const rolPill=r=>pill(safe(r),/admin|super/i.test(r)?'bad':/owner/i.test(r)?'acc':/scrum/i.test(r)?'info':'mut');
 
 function usuariosScreen(){
-  if(USR.loading||USR.error)return shell('a','hu02','Administración / <b>Usuarios y roles</b>',`<div class="card denied"><div class="big">${USR.loading?'⏳':'⚠'}</div><h3 style="margin:0">${USR.loading?'Cargando usuarios…':'No se pudieron cargar los usuarios'}</h3><p class="muted" style="margin:0;max-width:52ch">${USR.loading?'Consultando la API de la HU-02.':safe(USR.error)}</p></div>`);
+  if(USR.loading||USR.error)return shell('a','hu02','Administración / <b>Usuarios y roles</b>',`<div class="card denied"><div class="big">${USR.loading?'⏳':'⚠'}</div><h3 style="margin:0">${USR.loading?'Cargando…':'No se pudieron cargar los usuarios'}</h3><p class="muted" style="margin:0;max-width:52ch">${USR.loading?'':safe(USR.error)}</p></div>`);
   const us=USR.usuarios,activos=us.filter(u=>u.activo).length;
   const rows=us.map(u=>{const i=initials(u.nombre),yo=esYo(u);
     const est=!u.activo?pill('Inactivo','mut'):u.bloqueado?pill('Bloqueado','bad'):pill('Activo','ok');
@@ -375,7 +375,7 @@ let PRJ=IS_DEMO?demoProyectos():{live:true,loading:true,proyectos:[],usuarios:[]
 let PRJ_ACTIONS=null;
 let prjTab='Activo';
 
-function prjEmpty(view,crumb){const [ic,ti,tx]=PRJ.loading?['⏳','Cargando proyectos…','Consultando la API de la HU-03.']
+function prjEmpty(view,crumb){const [ic,ti,tx]=PRJ.loading?['⏳','Cargando…','']
   :PRJ.error?['⚠','No se pudieron cargar los proyectos',safe(PRJ.error)]:[];
   return ic?shell(view,'hu03',crumb,`<div class="card denied"><div class="big">${ic}</div><h3 style="margin:0">${ti}</h3><p class="muted" style="margin:0;max-width:52ch">${tx}</p></div>`):null}
 const avsMiembros=p=>`<div class="avs">${p.miembros.slice(0,6).map(m=>{const i=initials(m.nombre);return av(i,avc[i])}).join('')}${p.miembros.length>6?`<span class="hint">+${p.miembros.length-6}</span>`:''}</div>`;
@@ -527,7 +527,7 @@ const editableHist=h=>!['En Sprint','Terminada'].includes(h.estado);
 const textoHist=h=>`Como ${h.comoRol}, quiero ${h.quiero}, para ${h.paraBeneficio}`;
 const cap=t=>{t=String(t||'');return t?t[0].toUpperCase()+t.slice(1):''};
 
-function blEmpty(view){const [ic,ti,tx]=BL.loading?['⏳','Cargando Product Backlog…','Consultando la API de la HU-04.']
+function blEmpty(view){const [ic,ti,tx]=BL.loading?['⏳','Cargando…','']
   :BL.error?['⚠','No se pudo cargar el Product Backlog',safe(BL.error)]
   :['📁','No hay proyectos activos','Crea un proyecto (HU-03) para registrar su Product Backlog.'];
   return shell(view,'hu04','Product Backlog',`<div class="card denied"><div class="big">${ic}</div><h3 style="margin:0">${ti}</h3><p class="muted" style="margin:0;max-width:52ch">${tx}</p></div>`)}
@@ -778,7 +778,7 @@ const tituloHist=d=>{const t=String(d||'').replace(/^Como [^,]+,\s*quiero\s+/i,'
 function sprintSelect(){const P=PLAN;if(P.sprints.length<2)return '';
   return `<select class="in" data-plan="sprint" aria-label="Sprint" style="width:auto">${P.sprints.map(s=>`<option value="${s.idSprint}"${s.idSprint===P.sprint?.idSprint?' selected':''}>${safe(s.nombre)} · ${safe(s.estado)}${s.compromisoConfirmado?' ✓':''}</option>`).join('')}</select>`}
 function planEmpty(view,crumb){const P=PLAN;
-  const [ic,ti,tx]=P.loading?['⏳','Cargando planificación…','Consultando los Sprints en la API.']
+  const [ic,ti,tx]=P.loading?['⏳','Cargando…','']
     :P.error?['⚠','No se pudo cargar la planificación',safe(P.error)]
     :['🗓','Todavía no hay Sprints','Crea un Sprint en la pantalla Sprints (HU-05) para poder seleccionar sus historias.'];
   return shell(view,'hu06',crumb,`<div class="card denied"><div class="big">${ic}</div><h3 style="margin:0">${ti}</h3><p class="muted" style="margin:0;max-width:52ch">${tx}</p></div>`)}
@@ -901,7 +901,7 @@ function sprProyecto(){return SPR.proyectos.find(p=>p.idProyecto===SPR.idProyect
 function sprSelect(){if(SPR.proyectos.length<2)return '';
   return `<select class="in" data-spr-proy aria-label="Proyecto" style="width:auto">${SPR.proyectos.map(p=>`<option value="${p.idProyecto}"${p.idProyecto===SPR.idProyecto?' selected':''}>${safe(p.codigo)} · ${safe(p.nombre)}</option>`).join('')}</select>`}
 function sprEmpty(view,crumb){
-  const [ic,ti,tx]=SPR.loading?['⏳','Cargando Sprints…','Consultando la API.']
+  const [ic,ti,tx]=SPR.loading?['⏳','Cargando…','']
     :SPR.error?['⚠','No se pudieron cargar los Sprints',safe(SPR.error)]
     :['🗓','Todavía no hay proyectos','Crea un proyecto en la pantalla Proyectos (HU-03) para poder crear Sprints.'];
   return shell(view,'hu05',crumb,`<div class="card denied"><div class="big">${ic}</div><h3 style="margin:0">${ti}</h3><p class="muted" style="margin:0;max-width:52ch">${tx}</p></div>`)}
@@ -998,7 +998,7 @@ function tarSprint(){return TAR.sprints.find(s=>s.idSprint===TAR.idSprint)}
 function tarSelect(){if(TAR.sprints.length<2)return '';
   return `<select class="in" data-tar-sprint aria-label="Sprint" style="width:auto">${TAR.sprints.map(s=>`<option value="${s.idSprint}"${s.idSprint===TAR.idSprint?' selected':''}>${safe(s.nombreProyecto)} · ${safe(s.nombre)} · ${safe(s.estado)}</option>`).join('')}</select>`}
 function tarEmpty(view,crumb){
-  const [ic,ti,tx]=TAR.loading?['⏳','Cargando tareas…','Consultando la API.']
+  const [ic,ti,tx]=TAR.loading?['⏳','Cargando…','']
     :TAR.error?['⚠','No se pudieron cargar las tareas',safe(TAR.error)]
     :['🧩','Todavía no hay Sprints','El Scrum Master debe crear un Sprint (HU-05) y planificarlo (HU-06) para poder crear tareas.'];
   return shell(view,'hu07',crumb,`<div class="card denied"><div class="big">${ic}</div><h3 style="margin:0">${ti}</h3><p class="muted" style="margin:0;max-width:52ch">${tx}</p></div>`)}
