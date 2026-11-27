@@ -1,0 +1,95 @@
+@api = https://localhost:7116/graphql
+# El token se obtiene con el login de la HU-01 (https://localhost:7068/graphql).
+# Para probar a dos personas, use un token distinto por cada una (dos Developers, y un Scrum Master / Product Owner).
+@token = PEGAR_TOKEN_AQUI
+
+### Ping
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "{ ping }" }
+
+### Mis proyectos (con mi rol y si puedo facilitar)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarProyectosPoker { idProyecto codigo nombre miRol puedeFacilitar developers sesionesAbiertas } }" }
+
+### Historias que se pueden estimar (activas, sin aprobar, fuera de un Sprint)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "query($p: Int!) { historiasEstimables(idProyecto: $p) { idHistoria codigo descripcion estimacion } }", "variables": { "p": 3 } }
+
+### Crear la sesión (Product Owner, Scrum Master del proyecto o Administrador)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($i: CrearSesionPokerInput!) { crearSesionPoker(input: $i) { idSesion mensaje } }", "variables": { "i": { "idProyecto": 3, "nombre": "Estimación del Sprint 4", "idsHistorias": [4, 6] } } }
+
+### Sesiones del proyecto
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "query($p: Int!) { listarSesionesPoker(idProyecto: $p) { idSesion nombre estado facilitador totalHistorias estimadas } }", "variables": { "p": 3 } }
+
+### Estado de la sesión (lo que consulta la pantalla cada 3 segundos).
+### Mientras la ronda está "Votando", el valor de los demás viene en null; solo miVoto trae el propio.
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "query($id: Int!) { obtenerSesionPoker(idSesion: $id) { nombre estado esFacilitador puedoVotar ronda { idRonda numero estado codigo miVoto votosEmitidos totalVotantes participantes { nombre yaVoto valor } resumen { promedio moda minimo maximo hayConsenso sugerida } } cola { codigo estado estimacionFinal } rondasPrevias { numero promedio votos { usuario valor } } } }", "variables": { "id": 1 } }
+
+### Votar (Developer del proyecto): carta 1, 2, 3, 5, 8 o 13. Se puede cambiar mientras la ronda esté "Votando"
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { votarPoker(idRonda: 1, valor: 5) }" }
+
+### Revelar los votos (facilitador)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { revelarVotos(idRonda: 1) }" }
+
+### Votar otra vez, ronda siguiente (facilitador; la ronda debe estar revelada)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { nuevaRondaPoker(idRonda: 1) }" }
+
+### Confirmar la estimación final (facilitador): se guarda en la historia y en la auditoría
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { confirmarEstimacion(idRonda: 1, valor: 8) }" }
+
+### Pasar a la siguiente historia de la cola (facilitador)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { siguienteHistoriaPoker(idSesion: 1) }" }
+
+### Omitir la historia en votación (facilitador)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { omitirHistoriaPoker(idSesion: 1) }" }
+
+### Cerrar la sesión (facilitador)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { cerrarSesionPoker(idSesion: 1) }" }
