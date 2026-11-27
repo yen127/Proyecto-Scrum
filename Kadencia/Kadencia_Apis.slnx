@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="HU-01_InicioSesion/HU-01_InicioSesion.csproj" />
+  <Project Path="HU-02_Gestion_usuarios_roles/HU-02_Gestion_usuarios_roles.csproj" />
+  <Project Path="HU-03_Proyectos/HU-03_Proyectos.csproj" />
+  <Project Path="HU-04_Historias_Usuario/HU-04_Historias_Usuario.csproj" />
+  <Project Path="HU-05_Sprints/HU-05_Sprints.csproj" />
+  <Project Path="HU-06_Historias_Sprints/HU-06_Historias_Sprints.csproj" />
+  <Project Path="HU-07_Tareas/HU-07_Tareas.csproj" />
+  <Project Path="PlanningPoker/PlanningPoker.csproj" />
+</Solution>
