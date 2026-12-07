@@ -11,7 +11,7 @@
 
 (function(){'use strict';
 /* ===== Versión de la pantalla (cambiarla también en el ?v= de los .html) ===== */
-const KADENCIA_VERSION='20261124a';
+const KADENCIA_VERSION='20261206a';
 /* ===== Sesión ===== */
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const SESSION=(()=>{try{return JSON.parse(LS.get('kadencia_user')||'null')}catch(e){return null}})();
@@ -219,7 +219,7 @@ function shell(_view,hu,crumb,body){
   const nav=NAV[v].map(n=>n.length===1?`<div class="grp">${n[0]}</div>`:`<a href="${href(n[0])}" class="${n[0]===hu?'on':''}"${n[0]===hu?' aria-current="page"':''}>${n[2]}<span>${n[1]}</span></a>`).join('');
   const w=[initials(SESSION.nombre),SESSION.nombre||'Usuario',SESSION.rol||''];
   return `<div class="app"><aside class="side"><div class="brand">${LOGO}<span>Kadencia</span></div>${nav}
-   <div class="who">${av(w[0],avc[w[0]])}<div><div style="color:#fff;font-weight:700">${w[1]}</div><div>${w[2]}</div></div></div><div class="ver" title="Si no ves esta versión, recarga con Ctrl + F5">Versión 25/11/2026 · ${IS_DEMO?'modo demo':'conectada a la API'}</div></aside>
+   <div class="who">${av(w[0],avc[w[0]])}<div><div style="color:#fff;font-weight:700">${w[1]}</div><div>${w[2]}</div></div></div><div class="ver" title="Si no ves esta versión, recarga con Ctrl + F5">Versión 06/12/2026 · ${IS_DEMO?'modo demo':'conectada a la API'}</div></aside>
    <div class="main"><header class="top"><button class="menu-btn" data-menu aria-label="Abrir menú"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="crumb">${crumb}</div><div class="sp">${IS_DEMO?'<span class="pill p-warn demo-pill">Modo demo</span>':''}<button class="btn sm theme-btn" data-theme-toggle aria-label="Cambiar tema"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button><button class="btn sm logout">Cerrar sesión</button></div></header>
    <div class="screen">${ctxBar(hu)}${body}</div></div>${bnav(view,hu)}<div class="scrim" data-menu></div></div>`;
 }
@@ -1261,6 +1261,386 @@ a:()=>shell('a','hu13','Gestión / <b>Daily Scrum</b>',`
 nc:'El miembro ve la Daily de hoy con el plan activo (A, B o C), responde las tres preguntas antes de la reunión, consulta las actualizaciones del equipo y el calendario de dailies del Sprint.',
 na:'El Scrum Master configura hora, duración, días y lugar de la Daily, define los planes A (presencial), B (virtual) y C (asincrónica), activa el plan del día, conduce la reunión con cronómetro y asistencia, y consulta el historial de minutas.',
 crit:['La Daily dura como máximo 15 minutos y se programa a la misma hora.','Siempre hay un plan activo (A, B o C) visible para el equipo.','Cada integrante responde las tres preguntas; un bloqueo crea un impedimento.','Al finalizar se guarda la minuta con asistencia, duración e impedimentos.']};
+/* ---------- HU-08 · Tablero SCRUM/Kanban (conectado a la API) ----------
+   - modo demo: se usan las pantallas de ejemplo de arriba;
+   - con API: js/pages/kanban.page.js llena KB y define KB_ACTIONS.
+   Cuatro columnas (Pendiente, En progreso, En revisión, Finalizado). Arrastrar una
+   tarjeta (o usar sus flechas) cambia el estado de la tarea en la base. Un miembro
+   solo mueve sus tareas; el Scrum Master mueve todas. Límite WIP: 3 "En progreso" por persona. */
+let KB={live:true,loading:true,sprints:[],idSprint:null,tareas:[],soloMias:null,resp:'',hist:'',agrupar:false};
+let KB_ACTIONS=null;
+const KB_COLS=['Pendiente','En progreso','En revisión','Finalizado'],KB_WIP=3;
+const KB_GESTOR=/scrum|admin|superusuario/i.test(String(SESSION.rol||''));
+const kbSprint=()=>KB.sprints.find(s=>s.idSprint===KB.idSprint);
+const kbPuede=t=>kbSprint()?.estado==='En curso'&&(KB_GESTOR||t.idResponsable===Number(SESSION.id));
+const kbSit={'A tiempo':'ok','Por vencer':'warn','Vencida':'bad','Sin fecha':'mut','Entregada':'ok'};
+const kbH=n=>(Math.round(Number(n||0)*10)/10).toString();
+function kbFiltradas(view){const yo=Number(SESSION.id),mias=KB.soloMias??(view==='c');
+  return KB.tareas.filter(t=>(!mias||t.idResponsable===yo)&&(!KB.resp||String(t.idResponsable)===KB.resp)&&(!KB.hist||String(t.idHistoria)===KB.hist))}
+function kbEmpty(view,crumb){
+  const [ic,ti,tx]=KB.loading?['⏳','Cargando…','']
+    :KB.error?['⚠','No se pudo cargar el tablero',safe(KB.error)]
+    :['🗂','Todavía no hay Sprints','Cuando el Scrum Master cree un Sprint (HU-05) y el equipo registre tareas (HU-07), aquí se ven por estado.'];
+  return shell(view,'hu08',crumb,`<div class="card denied"><div class="big">${ic}</div><h3 style="margin:0">${ti}</h3><p class="muted" style="margin:0;max-width:52ch">${tx}</p></div>`)}
+function kbCard(t){
+  const puede=kbPuede(t),i=KB_COLS.indexOf(t.estado);
+  const flechas=puede?`<span class="row" style="gap:4px">${i>0?`<button class="btn sm" data-api data-kb-mover="${t.idTarea}" data-estado="${KB_COLS[i-1]}" title="Mover a ${KB_COLS[i-1]}" aria-label="Mover ${safe(t.codigo)} a ${KB_COLS[i-1]}">◀</button>`:''}${i<KB_COLS.length-1?`<button class="btn sm" data-api data-kb-mover="${t.idTarea}" data-estado="${KB_COLS[i+1]}" title="Mover a ${KB_COLS[i+1]}" aria-label="Mover ${safe(t.codigo)} a ${KB_COLS[i+1]}">▶</button>`:''}</span>`:'';
+  return `<div class="tk" data-kb-id="${t.idTarea}" data-buscable${puede?' draggable="true"':''} aria-label="${safe(t.codigo)}: ${safe(t.titulo)}">
+   <div class="m"><span class="mono">${safe(t.codigo)} · ${safe(t.codigoHistoria)}</span><span class="mono" title="Horas reales / estimadas">${kbH(t.horasReales)}/${kbH(t.estimacionHoras)} h</span></div>
+   <div style="font-weight:600">${safe(t.titulo)}</div>
+   <div class="m"><span class="row" style="gap:6px">${t.responsable?av(initials(t.responsable)):''}<span>${safe(t.responsable||'Sin responsable')}</span></span>${t.bloqueada?pill('Bloqueada','bad'):''}</div>
+   <div class="m"><span class="hint" style="margin:0">${t.fechaEntrega?'Entrega '+fd(t.fechaEntrega.slice(0,10)):''}</span>${pill(safe(t.situacionEntrega),kbSit[t.situacionEntrega]||'mut')}</div>
+   ${flechas?`<div class="row" style="justify-content:flex-end">${flechas}</div>`:''}</div>`}
+function kbColumnas(ts){
+  return `<div class="kan" data-kb>${KB_COLS.map(c=>{const xs=ts.filter(t=>t.estado===c);
+    return `<div class="col" data-kb-col="${c}"><h4>${c}<span class="mono">${xs.length}</span></h4>${xs.map(kbCard).join('')||'<p class="hint" style="margin:4px">Sin tareas</p>'}</div>`}).join('')}</div>`}
+function kbCarriles(ts){
+  const hs=[...new Map(ts.map(t=>[t.idHistoria,t])).values()].sort((a,b)=>a.ordenBacklog-b.ordenBacklog);
+  return hs.map(h=>{const xs=ts.filter(t=>t.idHistoria===h.idHistoria);
+    return `<div class="card" style="padding:12px"><div class="row" style="justify-content:space-between;margin-bottom:8px"><b><span class="mono muted">${safe(h.codigoHistoria)}</span> ${safe(h.tituloHistoria)}</b><span class="hint">${xs.filter(t=>t.estado==='Finalizado').length} de ${xs.length} finalizadas</span></div>${kbColumnas(xs)}</div>`}).join('')}
+function kbWip(){const m={};KB.tareas.filter(t=>t.estado==='En progreso'&&t.idResponsable).forEach(t=>{m[t.responsable]=(m[t.responsable]||0)+1});
+  const llenos=Object.entries(m).filter(([,n])=>n>=KB_WIP);
+  return llenos.length?`<div class="alert warn">⚠ <span>Límite WIP alcanzado: ${llenos.map(([n,c])=>`<b>${safe(n)}</b> (${c})`).join(', ')}. Para empezar otra tarea, primero hay que terminar una.</span></div>`:''}
+function kbV(view){
+  const crumb=view==='a'?'Gestión / <b>Tablero</b>':'Sprint actual / <b>Tablero</b>';
+  if(!KB.idSprint)return kbEmpty(view,crumb);
+  const sp=kbSprint(),ts=kbFiltradas(view),mias=KB.soloMias??(view==='c'),enCurso=sp.estado==='En curso';
+  const resp=[...new Map(KB.tareas.filter(t=>t.idResponsable).map(t=>[t.idResponsable,t.responsable])).entries()];
+  const hist=[...new Map(KB.tareas.map(t=>[t.idHistoria,t.codigoHistoria])).entries()];
+  const total=KB.tareas.length,fin=KB.tareas.filter(t=>t.estado==='Finalizado').length;
+  return shell(view,'hu08',`${safe(sp.nombreProyecto)} / <b>Tablero</b>`,`
+  <div class="ph"><div><h1>Tablero · ${safe(sp.nombre)}</h1><p>${fd(sp.fechaInicio)} → ${fd(sp.fechaFin)} · ${safe(sp.estado)} · ${fin} de ${total} tareas finalizadas. ${enCurso?'Arrastra una tarjeta o usa sus flechas para cambiar su estado.':'El Sprint no está en curso: el tablero es de solo lectura.'}</p></div>
+   ${KB.sprints.length>1?`<select class="in" data-kb-sprint aria-label="Sprint" style="width:auto">${KB.sprints.map(s=>`<option value="${s.idSprint}"${s.idSprint===KB.idSprint?' selected':''}>${safe(s.nombreProyecto)} · ${safe(s.nombre)} (${safe(s.estado)})</option>`).join('')}</select>`:''}</div>
+  <div class="row" style="gap:12px;flex-wrap:wrap">
+   <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-kb-f="mias"${mias?' checked':''}> Solo mis tareas</label>
+   <select class="in" data-kb-f="resp" aria-label="Responsable" style="width:auto"${mias?' disabled':''}><option value="">Todos los responsables</option>${resp.map(([id,n])=>`<option value="${id}"${String(id)===KB.resp?' selected':''}>${safe(n)}</option>`).join('')}</select>
+   <select class="in" data-kb-f="hist" aria-label="Historia" style="width:auto"><option value="">Todas las historias</option>${hist.map(([id,c])=>`<option value="${id}"${String(id)===KB.hist?' selected':''}>${safe(c)}</option>`).join('')}</select>
+   <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-kb-f="agrupar"${KB.agrupar?' checked':''}> Agrupar por historia</label>
+  </div>
+  ${kbWip()}
+  ${!KB.tareas.length?`<div class="card"><p class="hint" style="margin:0">Este Sprint todavía no tiene tareas. Se crean en la pantalla Tareas (HU-07).</p></div>`
+    :!ts.length?`<div class="card"><p class="hint" style="margin:0">No hay tareas con estos filtros.</p></div>`
+    :KB.agrupar?kbCarriles(ts):kbColumnas(ts)}
+  <div class="alert info">ⓘ <span>Reglas: las columnas son Pendiente, En progreso, En revisión y Finalizado; mover una tarjeta cambia el estado de la tarea en la base; un miembro solo mueve sus propias tareas y el Scrum Master todas; máximo ${KB_WIP} tareas “En progreso” por persona; una tarea con impedimento sin resolver no se puede finalizar.</span></div>`)}
+async function kbMover(id,estado){
+  const t=KB.tareas.find(x=>x.idTarea===Number(id));if(!t||t.estado===estado)return;
+  try{const msg=await KB_ACTIONS.mover({id:t.idTarea,estado});window._quiet=true;render();window._quiet=false;
+    const c=document.querySelector(`#root .tk[data-kb-id="${t.idTarea}"]`);if(c){c.classList.add('landed');setTimeout(()=>c.classList.remove('landed'),500)}
+    if(msg)toast(esc(msg),'ok')}
+  catch(e){toast(esc(e.message),'warn');window._quiet=true;render();window._quiet=false}}
+/* Arrastrar y soltar (solo tarjetas que el usuario puede mover) */
+document.getElementById('root').addEventListener('dragstart',e=>{const t=e.target.closest&&e.target.closest('.tk[data-kb-id]');if(!t||cur!=='hu08'||!KB_ACTIONS)return;
+  e.dataTransfer.setData('text/plain',t.dataset.kbId);e.dataTransfer.effectAllowed='move';t.classList.add('dragging')});
+document.getElementById('root').addEventListener('dragend',e=>{const t=e.target.closest&&e.target.closest('.tk[data-kb-id]');if(t)t.classList.remove('dragging');
+  document.querySelectorAll('#root [data-kb-col].over').forEach(c=>c.classList.remove('over'))});
+document.getElementById('root').addEventListener('dragover',e=>{const c=e.target.closest&&e.target.closest('[data-kb-col]');if(!c||cur!=='hu08'||!KB_ACTIONS)return;e.preventDefault();c.classList.add('over')});
+document.getElementById('root').addEventListener('dragleave',e=>{const c=e.target.closest&&e.target.closest('[data-kb-col]');if(c&&!c.contains(e.relatedTarget))c.classList.remove('over')});
+document.getElementById('root').addEventListener('drop',e=>{const c=e.target.closest&&e.target.closest('[data-kb-col]');if(!c||cur!=='hu08'||!KB_ACTIONS)return;e.preventDefault();c.classList.remove('over');
+  const id=e.dataTransfer.getData('text/plain');if(id)kbMover(id,c.dataset.kbCol)});
+document.getElementById('root').addEventListener('click',e=>{const b=e.target.closest('button[data-kb-mover]');if(!b||b.disabled||cur!=='hu08'||!KB_ACTIONS)return;e.preventDefault();
+  b.disabled=true;kbMover(b.dataset.kbMover,b.dataset.estado)});
+document.getElementById('root').addEventListener('change',async e=>{if(cur!=='hu08'||!KB_ACTIONS)return;
+  const s=e.target.closest('select[data-kb-sprint]');if(s){s.disabled=true;try{await KB_ACTIONS.sprint({id:s.value})}catch(err){toast(esc(err.message),'warn')}render();return}
+  const f=e.target.closest('[data-kb-f]');if(!f)return;const k=f.dataset.kbF;
+  if(k==='mias')KB.soloMias=f.checked;else if(k==='agrupar')KB.agrupar=f.checked;else KB[k]=f.value;
+  window._quiet=true;render();window._quiet=false});
+{const d8=S.hu08;
+ S.hu08={...d8,c:()=>IS_DEMO?d8.c():kbV('c'),a:()=>IS_DEMO?d8.a():kbV('a')};}
+
+/* ---------- HU-11 · Retrospectiva (conectada a la API) ----------
+   - modo demo: se usan las pantallas de ejemplo de arriba;
+   - con API: js/pages/retrospectiva.page.js llena RT y define RT_ACTIONS.
+   El Scrum Master abre la retrospectiva de un Sprint en curso o cerrado; el equipo
+   agrega aportes (qué salió bien, qué mejorar, ideas de acción); se acuerdan acciones
+   con responsable y fecha límite; al cerrarla queda en solo lectura y se consulta el historial. */
+let RT={live:true,loading:true,sprints:[],idSprint:null,items:[],acciones:[],anteriores:[],resumen:[]};
+let RT_ACTIONS=null;
+const RT_GESTION=/scrum|product owner|admin|superusuario/i.test(String(SESSION.rol||''));
+const RT_COLS=[['positivo','Qué salió bien','sn-g','Ej.: Las dailies se hicieron a tiempo'],['mejora','Qué podemos mejorar','sn-a','Ej.: Estimamos de menos las tareas de base de datos'],['accion','Ideas de acción','sn-b','Ej.: Revisar los pull requests antes del almuerzo']];
+const rtEst={Pendiente:'mut','En curso':'info',Cumplida:'ok'};
+const rtSprint=()=>RT.sprints.find(s=>s.idSprint===RT.idSprint);
+const rtH=n=>(Math.round(Number(n||0)*10)/10).toString();
+function rtEmpty(view,crumb){
+  const [ic,ti,tx]=RT.loading?['⏳','Cargando…','']
+    :RT.error?['⚠','No se pudo cargar la retrospectiva',safe(RT.error)]
+    :['🔁','Todavía no hay Sprints para retrospectiva','La retrospectiva se hace al final de un Sprint: aparece aquí cuando un Sprint está en curso o cerrado (HU-05).'];
+  return shell(view,'hu11',crumb,`<div class="card denied"><div class="big">${ic}</div><h3 style="margin:0">${ti}</h3><p class="muted" style="margin:0;max-width:52ch">${tx}</p></div>`)}
+function rtResumen(){
+  const P=RT.resumen.reduce((a,r)=>a+Number(r.horasPlanificadas),0),R=RT.resumen.reduce((a,r)=>a+Number(r.horasReales),0);
+  const T=RT.resumen.reduce((a,r)=>a+r.tareas,0),F=RT.resumen.reduce((a,r)=>a+r.tareasFinalizadas,0),d=R-P;
+  return `<div class="card"><div class="row" style="justify-content:space-between;gap:10px"><h3 style="margin:0">Resumen automático del Sprint</h3>${pill('Calculado por el sistema','acc')}</div>
+  <p class="hint" style="margin:6px 0 12px">Sale de las tareas del Sprint (HU-07): nadie lo digita. El equipo solo explica las desviaciones.</p>
+  <div class="grid g4" style="margin-bottom:12px">${[[rtH(P)+' h','Planificadas'],[rtH(R)+' h','Reales'],[(d>0?'+':'')+rtH(d)+' h','Desvío total'],[`${F} de ${T}`,'Tareas finalizadas']].map(k=>`<div class="card kpi"><div class="l">${k[1]}</div><div class="v">${k[0]}</div></div>`).join('')}</div>
+  <div class="tw"><table><thead><tr><th>Integrante</th><th class="num">Planificadas</th><th class="num">Reales</th><th class="num">Desvío</th><th class="num">Tareas</th><th class="num">Impedimentos</th></tr></thead><tbody>
+  ${RT.resumen.map(r=>{const dv=Number(r.horasReales)-Number(r.horasPlanificadas);return `<tr><td><div class="who-cell">${av(initials(r.nombre))}<span>${safe(r.nombre)} <span class="hint">· ${safe(r.rolProyecto)}</span></span></div></td><td class="num mono">${rtH(r.horasPlanificadas)} h</td><td class="num mono">${rtH(r.horasReales)} h</td><td class="num mono"${dv>0?' style="color:var(--amber);font-weight:700"':''}>${dv>0?'+':''}${rtH(dv)} h</td><td class="num mono">${r.tareasFinalizadas} / ${r.tareas}</td><td class="num mono">${r.impedimentos}</td></tr>`}).join('')||'<tr><td colspan="6"><p class="hint" style="margin:6px 0">El proyecto no tiene integrantes.</p></td></tr>'}
+  </tbody></table></div></div>`}
+function rtPuedeEstado(a){return PUEDE_SM||a.idResponsable===Number(SESSION.id)}
+function rtEstadoCtl(a){return rtPuedeEstado(a)?`<select class="in" data-rt-estado="${a.idAccion}" aria-label="Estado de la acción" style="width:auto">${['Pendiente','En curso','Cumplida'].map(e=>`<option${e===a.estado?' selected':''}>${e}</option>`).join('')}</select>`:pill(safe(a.estado),rtEst[a.estado]||'mut')}
+function rtAcciones(abierta){
+  return `<div class="tw"><table><thead><tr><th>Acción acordada</th><th>Responsable</th><th>Fecha límite</th><th>Estado</th>${abierta&&PUEDE_SM?'<th></th>':''}</tr></thead><tbody>
+  ${RT.acciones.map(a=>`<tr data-buscable><td><b>${safe(a.descripcion)}</b></td><td><div class="who-cell">${a.responsable?av(initials(a.responsable)):''}${safe(a.responsable||'—')}</div></td>
+   <td class="mono"${a.vencida?' style="color:var(--red);font-weight:700"':''}>${fd(a.fechaLimite)}${a.vencida?' · vencida':''}</td><td>${rtEstadoCtl(a)}</td>
+   ${abierta&&PUEDE_SM?`<td><button class="btn sm dan" data-api data-rt="quitarAccion" data-id="${a.idAccion}" aria-label="Eliminar acción">Eliminar</button></td>`:''}</tr>`).join('')
+   ||`<tr><td colspan="5"><p class="hint" style="margin:6px 0">Todavía no hay acciones acordadas.${abierta&&PUEDE_SM?' Agrega al menos una antes de cerrar la retrospectiva.':''}</p></td></tr>`}
+  </tbody></table></div>`}
+function rtAnteriores(){if(!RT.anteriores.length)return '';
+  return `<div class="card"><h3 style="margin:0 0 6px">Seguimiento de acciones anteriores</h3><p class="hint" style="margin:0 0 10px">Acciones de retrospectivas pasadas del proyecto que todavía no se cumplen.</p>
+  <div class="tw"><table><thead><tr><th>Acción</th><th>Sprint</th><th>Responsable</th><th>Fecha límite</th><th>Estado</th></tr></thead><tbody>
+  ${RT.anteriores.map(a=>`<tr><td>${safe(a.descripcion)}</td><td>${safe(a.nombreSprint)}</td><td>${safe(a.responsable||'—')}</td><td class="mono"${a.vencida?' style="color:var(--red);font-weight:700"':''}>${fd(a.fechaLimite)}</td><td>${rtEstadoCtl(a)}</td></tr>`).join('')}
+  </tbody></table></div></div>`}
+function rtNotas(abierta,puedeAportar){const yo=Number(SESSION.id);
+  return `<div class="grid g3">${RT_COLS.map(([k,t,cls,ph])=>{const xs=RT.items.filter(i=>i.categoria===k);
+   return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${t}</h3><span class="mono hint">${xs.length}</span></div>
+    ${xs.map(i=>`<div class="sticky-note ${cls}" data-buscable><div>${safe(i.descripcion)}</div><div class="row" style="justify-content:space-between;margin-top:6px"><span class="hint" style="margin:0">${safe(i.nombre||'')}</span>${abierta&&(PUEDE_SM||i.idUsuario===yo)?`<button class="btn sm" data-api data-rt="quitarItem" data-id="${i.idItem}" aria-label="Quitar aporte" title="Quitar aporte">✕</button>`:''}</div></div>`).join('')||'<p class="hint" style="margin:0">Sin aportes todavía.</p>'}
+    ${abierta&&puedeAportar?`<textarea class="in" data-rt-txt="${k}" maxlength="1000" placeholder="${ph}" aria-label="Nuevo aporte: ${t}"></textarea><button class="btn sm" data-api data-rt="agregarItem" data-cat="${k}" style="align-self:flex-start">Agregar</button>`:''}</div>`}).join('')}</div>`}
+function rtHistorial(){
+  return `<h3 style="margin:18px 0 8px">Historial de retrospectivas</h3><div class="tw"><table><thead><tr><th>Sprint</th><th>Proyecto</th><th>Estado</th><th class="num">Bien</th><th class="num">Mejorar</th><th class="num">Ideas</th><th class="num">Acciones</th><th></th></tr></thead><tbody>
+  ${RT.sprints.map(s=>`<tr${s.idSprint===RT.idSprint?' style="background:var(--accent-soft)"':''}><td><b>${safe(s.nombreSprint)}</b><div class="hint" style="margin:2px 0 0">${fd(s.fechaInicio)} → ${fd(s.fechaFin)} · ${safe(s.estadoSprint)}</div></td><td>${safe(s.nombreProyecto)}</td>
+   <td>${s.idRetro?pill(safe(s.estadoRetro),s.estadoRetro==='Abierta'?'info':'mut'):'<span class="hint">Sin retrospectiva</span>'}</td>
+   <td class="num mono">${s.positivos}</td><td class="num mono">${s.mejoras}</td><td class="num mono">${s.ideas}</td><td class="num mono">${s.accionesCumplidas} / ${s.acciones}</td>
+   <td>${s.idSprint===RT.idSprint?'<span class="hint">Viendo</span>':`<button class="btn sm" data-api data-rt="ver" data-id="${s.idSprint}">Ver</button>`}</td></tr>`).join('')}
+  </tbody></table></div>`}
+function rtV(view){
+  const crumb=view==='a'?'Gestión / <b>Retrospectivas</b>':'Equipo / <b>Retrospectiva</b>';
+  if(!RT.idSprint)return rtEmpty(view,crumb);
+  const s=rtSprint(),abierta=s.estadoRetro==='Abierta',yo=Number(SESSION.id);
+  const puedeAportar=RT_GESTION||RT.resumen.some(r=>r.idUsuario===yo);
+  const botones=PUEDE_SM?(!s.idRetro?'<button class="btn pri" data-api data-rt="abrir">Abrir retrospectiva</button>':abierta?'<button class="btn" data-api data-rt="nuevaAccion">+ Agregar acción</button><button class="btn pri" data-api data-rt="cerrar">Cerrar retrospectiva</button>':''):'';
+  return shell(view,'hu11',`${safe(s.nombreProyecto)} / <b>Retrospectiva</b>`,`
+  <div class="ph"><div><h1>Retrospectiva · ${safe(s.nombreSprint)}</h1><p>${safe(s.nombreProyecto)} · Sprint ${safe(s.estadoSprint).toLowerCase()} (${fd(s.fechaInicio)} → ${fd(s.fechaFin)}).
+   ${!s.idRetro?'':abierta?'Abierta: el equipo puede agregar aportes.':`Cerrada el ${fd(String(s.cerradaEn||'').slice(0,10))}: queda en solo lectura.`}</p></div>
+   <div class="row">${RT.sprints.length>1?`<select class="in" data-rt-sprint aria-label="Sprint" style="width:auto">${RT.sprints.map(x=>`<option value="${x.idSprint}"${x.idSprint===RT.idSprint?' selected':''}>${safe(x.nombreProyecto)} · ${safe(x.nombreSprint)}${x.idRetro?' ('+safe(x.estadoRetro)+')':''}</option>`).join('')}</select>`:''}${botones}</div></div>
+  ${!s.idRetro?`<div class="card"><h3 style="margin:0 0 6px">Este Sprint todavía no tiene retrospectiva</h3><p class="hint" style="margin:0">${PUEDE_SM?'Ábrela al final del Sprint para que el equipo registre qué salió bien, qué mejorar y las acciones para el siguiente.':'Cuando el Scrum Master la abra, aquí podrás agregar tus aportes.'}</p></div>`
+   :`${s.estadoRetro==='Cerrada'?'<div class="alert info">ⓘ <span>Retrospectiva cerrada: los aportes y las acciones quedan en solo lectura. El responsable de cada acción (o el Scrum Master) puede seguir actualizando su estado.</span></div>':''}
+   ${rtResumen()}${rtAnteriores()}${rtNotas(abierta,puedeAportar)}
+   <div class="row" style="justify-content:space-between;margin-top:6px"><h3 style="margin:0">Acciones acordadas</h3><span class="hint">${s.accionesCumplidas} de ${s.acciones} cumplidas</span></div>${rtAcciones(abierta)}`}
+  ${rtHistorial()}
+  <div class="alert info">ⓘ <span>Reglas: la retrospectiva es de un Sprint en curso (por cerrar) o cerrado; cada acción tiene responsable y fecha límite; para cerrarla hace falta al menos un aporte y una acción; al cerrarla queda en solo lectura.</span></div>`)}
+function formAccionRetro(){
+  const hoy=hoyISO();
+  const body=`${fld('desc','Acción acordada',`<textarea id="bl_desc" data-k="desc" class="in" maxlength="1000" placeholder="Ej.: Revisar los pull requests antes de las 12:00"></textarea>`,1)}
+   ${fld('resp','Responsable',`<select id="bl_resp" data-k="resp" class="in"><option value="">Elige un integrante</option>${RT.resumen.map(r=>`<option value="${r.idUsuario}">${safe(r.nombre)} · ${safe(r.rolProyecto)}</option>`).join('')}</select>`,1).replace('class="f"','class="f half"')}
+   ${fld('fecha','Fecha límite',`<input id="bl_fecha" data-k="fecha" type="date" class="in" min="${hoy}">`,1).replace('class="f"','class="f half"')}`;
+  blModal('Agregar acción acordada',body,'Guardar acción',{
+    validate:f=>{const e={},v=k=>f.querySelector(`[data-k="${k}"]`).value.trim();
+      if(v('desc').length<5)e.desc='Describe la acción (al menos 5 caracteres).';
+      if(!v('resp'))e.resp='Cada acción tiene un responsable.';
+      if(!v('fecha'))e.fecha='Cada acción tiene una fecha límite.';else if(v('fecha')<hoy)e.fecha='La fecha límite no puede estar en el pasado.';
+      return e},
+    save:f=>rtRun('agregarAccion',{datos:{descripcion:f.querySelector('[data-k="desc"]').value.trim(),idResponsable:Number(f.querySelector('[data-k="resp"]').value),fechaLimite:f.querySelector('[data-k="fecha"]').value}})})}
+async function rtRun(kind,p){
+  try{const msg=await RT_ACTIONS[kind](p);window._quiet=true;render();window._quiet=false;if(msg)toast(esc(msg),'ok');return true}
+  catch(e){toast(esc(e.message),'warn');return false}}
+document.getElementById('root').addEventListener('click',async e=>{const b=e.target.closest('button[data-rt]');if(!b||b.disabled||cur!=='hu11'||!RT_ACTIONS)return;e.preventDefault();
+  const k=b.dataset.rt,s=rtSprint();
+  if(k==='nuevaAccion')return formAccionRetro();
+  if(k==='abrir'&&!await askConfirm('Abrir retrospectiva',`Se abre la retrospectiva de ${s.nombreSprint}. El equipo podrá agregar qué salió bien, qué mejorar e ideas de acción.`,'Abrir'))return;
+  if(k==='cerrar'&&!await askConfirm('Cerrar retrospectiva','Al cerrarla, los aportes y las acciones quedan en solo lectura. Solo se podrá seguir actualizando el estado de las acciones.','Cerrar'))return;
+  if(k==='quitarAccion'&&!await askConfirm('Eliminar acción','La acción acordada se elimina de la retrospectiva.','Eliminar'))return;
+  let p={};
+  if(k==='ver')p={id:b.dataset.id};
+  else if(k==='abrir')p={id:s.idSprint};
+  else if(k==='cerrar')p={id:s.idRetro};
+  else if(k==='quitarItem'||k==='quitarAccion')p={id:Number(b.dataset.id)};
+  else if(k==='agregarItem'){const t=document.querySelector(`#root [data-rt-txt="${b.dataset.cat}"]`),v=t.value.trim();
+    if(v.length<3){t.classList.add('err');toast('Escribe tu aporte (al menos 3 caracteres).','warn');t.focus();return}
+    p={datos:{categoria:b.dataset.cat,descripcion:v}}}
+  b.disabled=true;const prev=b.innerHTML;b.innerHTML='<span class="spinner"></span>';
+  if(!await rtRun(k,p)&&b.isConnected){b.disabled=false;b.innerHTML=prev}});
+document.getElementById('root').addEventListener('change',async e=>{if(cur!=='hu11'||!RT_ACTIONS)return;
+  const s=e.target.closest('select[data-rt-sprint]');if(s){s.disabled=true;await rtRun('ver',{id:s.value});return}
+  const x=e.target.closest('select[data-rt-estado]');if(x){x.disabled=true;if(!await rtRun('estadoAccion',{id:Number(x.dataset.rtEstado),estado:x.value})&&x.isConnected){x.disabled=false;window._quiet=true;render();window._quiet=false}}});
+{const d11=S.hu11;
+ S.hu11={...d11,c:()=>IS_DEMO?d11.c():rtV('c'),a:()=>IS_DEMO?d11.a():rtV('a')};}
+
+/* ---------- HU-13 · Daily Scrum (conectada a la API) ----------
+   - modo demo: se usan las pantallas de ejemplo de arriba;
+   - con API: js/pages/daily.page.js llena DLY y define DLY_ACTIONS.
+   El Scrum Master (o Administrador) programa la Daily del Sprint, elige el plan
+   del día (A, B o C), la inicia, toma asistencia y guarda la minuta. Cada
+   integrante responde las tres preguntas; un bloqueo crea un impedimento. */
+let DLY={live:true,loading:true,sprints:[],idSprint:null,dailies:[],sel:null,actualizaciones:[],equipo:[]};
+let DLY_ACTIONS=null;
+const dlyBadge={'Programada':'mut','En curso':'info','Realizada':'ok','Cancelada':'warn'};
+const DLY_PLAN={
+ A:['Presencial','🏫','Reunión de pie frente al tablero, en el lugar y la hora de siempre.'],
+ B:['Virtual','💻','Videollamada con el enlace fijo del equipo y el tablero compartido en pantalla.'],
+ C:['Asincrónica','📝','Sin reunión: cada integrante responde las tres preguntas en Kadencia y el Scrum Master cierra la Daily.']};
+const DLY_DIAS=[[1,'Lun'],[2,'Mar'],[3,'Mié'],[4,'Jue'],[5,'Vie'],[6,'Sáb'],[7,'Dom']];
+const dlySprint=()=>DLY.sprints.find(s=>s.idSprint===DLY.idSprint);
+const dlySel=()=>DLY.dailies.find(d=>d.idDaily===DLY.sel)||null;
+const dlyDia=iso=>{const t=new Date(String(iso)+'T12:00:00');return isNaN(t)?'':t.toLocaleDateString('es-CR',{weekday:'long'})};
+const mmss=s=>{s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+function dlyEmpty(view,crumb){
+  const [ic,ti,tx]=DLY.loading?['⏳','Cargando…','']
+    :DLY.error?['⚠','No se pudo cargar la Daily Scrum',safe(DLY.error)]
+    :['🗓','Todavía no hay Sprints','Cuando el Scrum Master cree un Sprint (HU-05), aquí se programa su Daily Scrum.'];
+  return shell(view,'hu13',crumb,`<div class="card denied"><div class="big">${ic}</div><h3 style="margin:0">${ti}</h3><p class="muted" style="margin:0;max-width:52ch">${tx}</p></div>`)}
+function dlySelect(){if(DLY.sprints.length<2)return '';
+  return `<select class="in" data-dly-sprint aria-label="Sprint" style="width:auto">${DLY.sprints.map(s=>`<option value="${s.idSprint}"${s.idSprint===DLY.idSprint?' selected':''}>${safe(s.nombreProyecto)} · ${safe(s.nombre)} (${safe(s.estado)})</option>`).join('')}</select>`}
+const dlyPlanBox=p=>{const x=DLY_PLAN[p]||DLY_PLAN.A;return `<div class="plan on mini"><span class="plan-tag p${p}">Plan ${p}</span><h4>${x[1]} ${x[0]}</h4><p>${x[2]}</p></div>`};
+/* Tarjeta de la Daily elegida: datos, plan del día y acciones del Scrum Master */
+function dlyCard(d,sp){
+  const hoy=hoyISO(),esHoy=d.fecha===hoy,cerrado=sp.estado==='Cerrado';
+  const acts=[];
+  if(PUEDE_SM&&!cerrado){
+    if(d.estado==='Programada'){
+      if(esHoy&&d.plan!=='C')acts.push(`<button class="btn pri" data-api data-dly="iniciar">▶ Iniciar Daily</button>`);
+      if(d.plan==='C'&&d.fecha<=hoy)acts.push(`<button class="btn pri" data-api data-dly="finalizar">Cerrar Daily asincrónica</button>`);
+      acts.push(`<button class="btn" data-api data-dly="editar">Cambiar plan u hora</button>`,`<button class="btn dan" data-api data-dly="cancelar">Cancelar</button>`);
+    }
+    if(d.estado==='En curso')acts.push(`<button class="btn pri" data-api data-dly="finalizar">Finalizar y guardar minuta</button>`);
+  }
+  const yo=Number(SESSION.id),mio=DLY.equipo.find(m=>m.idUsuario===yo);
+  if(mio&&!cerrado&&d.estado==='Programada'&&d.fecha>=hoy)acts.push(mio.avisoAusencia?`<button class="btn" data-api data-dly="retirar">Sí podré asistir</button>`:`<button class="btn" data-api data-dly="ausencia">No podré asistir</button>`);
+  const miAviso=mio&&mio.avisoAusencia&&d.estado==='Programada'?`<div class="alert warn" style="margin:0">ⓘ <span>Avisaste que no podrás asistir: <b>${safe(mio.motivoAusencia||'')}</b>. Si puedes, responde igual las tres preguntas.</span></div>`:'';
+  const vivo=d.estado==='En curso'?`<div class="card live" style="margin:0"><div class="row" style="justify-content:space-between;gap:12px"><div><span class="pill p-bad pulse">En vivo</span> <b style="margin-left:6px">Tiempo de la reunión</b></div><span class="timer mono" id="dlyTimer">${mmss(d.segundosEnCurso||0)}</span></div><p class="hint" style="margin:8px 0 0">Máximo ${d.duracionMin} minutos. Los temas largos se conversan después de la Daily.</p></div>`:'';
+  const cierre=d.estado==='Realizada'?`<div class="alert ok" style="margin:0">✓ <span><b>Minuta:</b> ${safe(d.minuta||'')}<br><span class="hint">Asistieron ${d.asistentes} de ${d.totalEquipo}${d.duracionReal!=null?` · duró ${d.duracionReal} min${d.duracionReal>d.duracionMin?` (se pasó ${d.duracionReal-d.duracionMin} min)`:''}`:' · asincrónica'} · ${d.impedimentosNuevos} impedimento${d.impedimentosNuevos===1?'':'s'} nuevo${d.impedimentosNuevos===1?'':'s'}</span></span></div>`
+    :d.estado==='Cancelada'?`<div class="alert warn" style="margin:0">ⓘ <span>${safe(d.minuta||'Cancelada')}</span></div>`:'';
+  return `<div class="card"><div class="grid g21" style="align-items:start">
+   <div style="display:flex;flex-direction:column;gap:12px">
+    <div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start"><div><h3 style="margin:0">Daily del ${fd(d.fecha)}${esHoy?' · hoy':''}</h3><p class="hint" style="margin:4px 0 0"><span style="text-transform:capitalize">${dlyDia(d.fecha)}</span> · ${safe(d.hora)} · máximo ${d.duracionMin} min${d.facilitador?' · facilita '+safe(d.facilitador):''}</p></div>${pill(safe(d.estado),dlyBadge[d.estado]||'mut')}</div>
+    ${vivo}${cierre}${miAviso}
+    <div class="row" style="gap:16px"><span class="hint"><b>${d.actualizaciones} de ${d.totalEquipo}</b> respondieron las tres preguntas</span>${d.impedimentosNuevos&&d.estado!=='Realizada'?`<span class="hint"><b>${d.impedimentosNuevos}</b> impedimento${d.impedimentosNuevos===1?'':'s'} reportado${d.impedimentosNuevos===1?'':'s'} hoy</span>`:''}${d.ausencias&&d.estado!=='Realizada'?`<span class="hint"><b>${d.ausencias}</b> avis${d.ausencias===1?'ó':'aron'} que no ${d.ausencias===1?'podrá':'podrán'} asistir${PUEDE_SM&&d.estado==='Programada'&&d.plan==='A'?' · ¿conviene pasar al Plan B o C?':''}</span>`:''}</div>
+    ${acts.length?`<div class="row">${acts.join('')}</div>`:''}
+   </div>
+   ${dlyPlanBox(d.plan)}
+  </div></div>`}
+/* Formulario de las tres preguntas (solo integrantes del proyecto, solo la Daily de hoy) */
+function dlyMiForm(d){
+  const yo=Number(SESSION.id),mia=DLY.actualizaciones.find(a=>a.idUsuario===yo),miembro=DLY.equipo.some(e=>e.idUsuario===yo);
+  if(!miembro)return PUEDE_SM?'':`<div class="card"><h3>Mi actualización</h3><p class="hint" style="margin:0">Solo los integrantes del proyecto responden la Daily.</p></div>`;
+  const abierta=['Programada','En curso'].includes(d.estado)&&d.fecha===hoyISO()&&dlySprint()?.estado!=='Cerrado';
+  if(!abierta)return mia?'':`<div class="card"><h3>Mi actualización</h3><p class="hint" style="margin:0">${d.fecha===hoyISO()?'Esta Daily ya no recibe respuestas.':'Solo se responde la Daily de hoy.'}</p></div>`;
+  return `<div class="card"><h3>Mi actualización</h3>${mia?`<div class="alert ok" style="margin-bottom:12px">✓ <span>Ya enviaste tu actualización. Puedes corregirla mientras la Daily no termine.</span></div>`:''}
+   <div class="fg">
+    <div class="f"><label for="dq1">1. ¿Qué terminé desde la última Daily? <span class="req">*</span></label><textarea id="dq1" class="in" maxlength="2000" placeholder="Ej.: Terminé la tarea T-03 del login">${mia?safe(mia.queTermine):''}</textarea><span class="hint err" data-err="dq1" hidden></span></div>
+    <div class="f"><label for="dq2">2. ¿Qué haré hoy? <span class="req">*</span></label><textarea id="dq2" class="in" maxlength="2000" placeholder="Ej.: Empiezo la pantalla de proyectos (T-05)">${mia?safe(mia.queHareHoy):''}</textarea><span class="hint err" data-err="dq2" hidden></span></div>
+    <div class="f"><label for="dq3">3. ¿Tengo algún impedimento?</label><textarea id="dq3" class="in" maxlength="2000" placeholder="Escribe «Ninguno» o describe el bloqueo">${mia&&mia.impedimento?safe(mia.impedimento):''}</textarea><span class="hint">Si describes un bloqueo, se crea un impedimento para el Scrum Master.</span></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn pri" data-api data-dly="enviar">${mia?'Corregir actualización':'Enviar actualización'}</button></div>
+   </div></div>`}
+/* Respuestas del equipo para la Daily elegida */
+function dlyUpdates(d){
+  if(!DLY.equipo.length)return `<p class="hint" style="margin:0">El proyecto todavía no tiene integrantes.</p>`;
+  return `<div class="upd">${DLY.equipo.map(m=>{const a=DLY.actualizaciones.find(x=>x.idUsuario===m.idUsuario);
+    const asis=m.asistio===true?pill('Asistió','ok'):m.asistio===false?pill('No asistió','mut'):m.avisoAusencia?pill('Avisó ausencia','warn'):'';
+    const motivo=m.avisoAusencia&&m.motivoAusencia?`<p class="hint" style="margin:6px 0 0"><b>No podrá asistir:</b> ${safe(m.motivoAusencia)}</p>`:'';
+    if(!a)return `<div class="upd-i pend" data-buscable><div class="row" style="gap:8px">${av(initials(m.nombre))}<b style="flex:1">${safe(m.nombre)}</b>${asis}${pill('Sin responder','mut')}</div><p class="hint" style="margin:6px 0 0">${safe(m.rolProyecto)}</p>${motivo}</div>`;
+    return `<div class="upd-i" data-buscable><div class="row" style="gap:8px">${av(initials(m.nombre))}<b style="flex:1">${safe(m.nombre)}</b>${asis}${pill(a.impedimento?'Con impedimento':'Sin impedimentos',a.impedimento?'warn':'ok')}</div>
+     <dl><dt>Desde la última Daily</dt><dd>${safe(a.queTermine)}</dd><dt>Hoy</dt><dd>${safe(a.queHareHoy)}</dd>${a.impedimento?`<dt>Impedimento</dt><dd>${safe(a.impedimento)}</dd>`:''}</dl>${motivo}</div>`}).join('')}</div>`}
+/* Calendario e historial de dailies del Sprint */
+function dlyTabla(){
+  const hoy=hoyISO();
+  const rows=DLY.dailies.map(d=>`<tr${d.idDaily===DLY.sel?' style="background:var(--accent-soft)"':''}>
+    <td class="mono" style="white-space:nowrap">${fd(d.fecha)}${d.fecha===hoy?' <b>· hoy</b>':''}<div class="hint" style="margin:2px 0 0;text-transform:capitalize">${dlyDia(d.fecha)}</div></td>
+    <td class="mono">${safe(d.hora)}</td>
+    <td><span class="plan-tag p${d.plan}">Plan ${d.plan}</span> <span class="hint">${(DLY_PLAN[d.plan]||[''])[0]}</span></td>
+    <td>${pill(safe(d.estado),dlyBadge[d.estado]||'mut')}</td>
+    <td class="num mono">${d.actualizaciones} / ${d.totalEquipo}</td>
+    <td class="num mono">${d.estado==='Realizada'?`${d.asistentes} / ${d.totalEquipo}`:d.ausencias?`<span class="hint">${d.ausencias} aviso${d.ausencias===1?'':'s'}</span>`:'—'}</td>
+    <td class="num mono">${d.duracionReal!=null?`<span${d.duracionReal>d.duracionMin?' style="color:var(--amber);font-weight:700"':''}>${d.duracionReal} min</span>`:'—'}</td>
+    <td class="num mono">${d.impedimentosNuevos}</td>
+    <td>${d.idDaily===DLY.sel?'<span class="hint">Viendo</span>':`<button class="btn sm" data-api data-dly="ver" data-id="${d.idDaily}">Ver</button>`}</td></tr>`).join('');
+  return `<div class="tw"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Plan</th><th>Estado</th><th class="num">Respuestas</th><th class="num">Asistencia</th><th class="num">Duración</th><th class="num">Impedimentos</th><th></th></tr></thead><tbody>
+   ${rows||`<tr><td colspan="9"><p class="hint" style="margin:6px 0">Este Sprint todavía no tiene dailies.${PUEDE_SM?' Prográmalas con “Programar Daily”.':''}</p></td></tr>`}</tbody></table></div>`}
+function dlyV(view){
+  const crumb=view==='a'?'Gestión / <b>Daily Scrum</b>':'Equipo / <b>Daily Scrum</b>';
+  if(!DLY.idSprint)return dlyEmpty(view,crumb);
+  const sp=dlySprint(),d=dlySel(),cerrado=sp.estado==='Cerrado';
+  if(d&&d.estado==='En curso'&&d.segundosEnCurso!=null)setTimeout(()=>dlyTimer(d),0);
+  return shell(view,'hu13',`${safe(sp.nombreProyecto)} / <b>Daily Scrum</b>`,`
+  <div class="ph"><div><h1>Daily Scrum</h1><p>${safe(sp.nombre)} · ${fd(sp.fechaInicio)} → ${fd(sp.fechaFin)} · ${safe(sp.estado)}. Reunión diaria de máximo 15 minutos, siempre a la misma hora.</p></div>
+   <div class="row">${dlySelect()}${PUEDE_SM&&!cerrado?'<button class="btn pri" data-api data-dly="programar">Programar Daily</button>':''}</div></div>
+  ${d?dlyCard(d,sp):`<div class="card"><h3 style="margin:0 0 6px">Sin dailies programadas</h3><p class="hint" style="margin:0">${PUEDE_SM&&!cerrado?'Programa la Daily del Sprint: hora, duración, días y plan. Se crea una Daily por cada día elegido hasta el fin del Sprint.':'Cuando el Scrum Master programe la Daily de este Sprint, la verás aquí.'}</p></div>`}
+  ${d?`<div class="grid g12" style="align-items:start">${dlyMiForm(d)}<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Actualizaciones del equipo</h3><span class="hint">${d.actualizaciones} de ${d.totalEquipo} integrantes</span></div>${dlyUpdates(d)}</div></div>`:''}
+  <h3 style="margin:18px 0 8px">Dailies del Sprint</h3>${dlyTabla()}
+  <div class="alert info">ⓘ <span>Reglas: la Daily dura de 5 a 15 minutos y se programa a la misma hora; siempre tiene un plan activo (A presencial, B virtual o C asincrónica); cada integrante responde las tres preguntas y un bloqueo crea un impedimento; al finalizar se guarda la minuta con asistencia, duración e impedimentos.</span></div>`)}
+/* Cronómetro de la Daily en curso (render() lo detiene al redibujar) */
+function dlyTimer(d){clearInterval(window._dailyTimer);
+  const base=(d.segundosEnCurso||0)+(DLY.cargadoEn?(Date.now()-DLY.cargadoEn)/1000:0),t0=Date.now(),max=d.duracionMin*60;let avisado=false;
+  const tick=()=>{const el=document.getElementById('dlyTimer');if(!el){clearInterval(window._dailyTimer);return}
+    const s=base+(Date.now()-t0)/1000;el.textContent=mmss(s);el.classList.toggle('over',s>max);
+    if(!avisado&&s>=max-120&&s<max){avisado=true;toast('Quedan 2 minutos de Daily','warn')}};
+  tick();window._dailyTimer=setInterval(tick,1000)}
+/* Formularios */
+const dlyPlanRadios=sel=>`<div class="plans" style="grid-template-columns:repeat(3,minmax(0,1fr))">${Object.entries(DLY_PLAN).map(([k,p])=>`<label class="plan${k===sel?' on':''}" style="cursor:pointer"><span class="row" style="gap:6px"><input type="radio" name="dlyPlan" value="${k}"${k===sel?' checked':''}><span class="plan-tag p${k}">Plan ${k}</span></span><h4>${p[1]} ${p[0]}</h4></label>`).join('')}</div>`;
+function dlyPlanSync(f){f.querySelectorAll('input[name=dlyPlan]').forEach(r=>r.onchange=()=>f.querySelectorAll('label.plan').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked)))}
+function dlyValidarBase(f,e){const h=f.querySelector('[data-k="hora"]').value,du=Number(f.querySelector('[data-k="duracion"]').value);
+  if(!/^\d{2}:\d{2}$/.test(h))e.hora='Indica la hora de la Daily.';
+  if(!Number.isInteger(du)||du<5||du>15)e.duracion='La Daily dura entre 5 y 15 minutos.';return e}
+function formProgramar(){
+  const ref=DLY.dailies.find(d=>d.estado==='Programada')||DLY.dailies[0];
+  const body=`
+   <p class="hint" style="margin:0 0 4px">Se crea una Daily por cada día elegido, desde hoy (o el inicio del Sprint) hasta el fin del Sprint, siempre a la misma hora. Las que ya estaban programadas toman la nueva hora y duración.</p>
+   ${fld('hora','Hora',`<input id="bl_hora" data-k="hora" type="time" class="in" value="${safe(ref?ref.hora:'08:30')}">`,1).replace('class="f"','class="f half"')}
+   ${fld('duracion','Duración máxima (minutos)',`<input id="bl_duracion" data-k="duracion" type="number" min="5" max="15" class="in" value="${ref?ref.duracionMin:15}">`,1).replace('class="f"','class="f half"')}
+   <div class="f" data-f="dias"><label>Días de la semana <span class="req">*</span></label><div class="row" style="gap:12px">${DLY_DIAS.map(([n,t])=>`<label class="chk"><input type="checkbox" data-dia value="${n}"${n<=5?' checked':''}> ${t}</label>`).join('')}</div><span class="hint err" data-err="dias" hidden></span></div>
+   <div class="f"><label>Plan para los días nuevos <span class="req">*</span></label>${dlyPlanRadios('A')}<span class="hint">Luego puedes cambiar el plan de un día en particular con “Cambiar plan u hora”.</span></div>`;
+  blModal('Programar Daily Scrum',body,'Programar',{
+    validate:f=>{const e=dlyValidarBase(f,{});if(!f.querySelectorAll('[data-dia]:checked').length)e.dias='Elige al menos un día.';return e},
+    save:f=>dlyRun('programar',{datos:{hora:f.querySelector('[data-k="hora"]').value,duracionMin:Number(f.querySelector('[data-k="duracion"]').value),
+      plan:f.querySelector('input[name=dlyPlan]:checked').value,dias:[...f.querySelectorAll('[data-dia]:checked')].map(c=>Number(c.value))}})});
+  dlyPlanSync(document.getElementById('fmodal'))}
+function formEditarDaily(d){
+  const body=`
+   <p class="hint" style="margin:0 0 4px">Daily del ${fd(d.fecha)}. Si el Plan A no se puede (alguien no llega, no hay aula, feriado...), activa el B o el C.</p>
+   ${fld('hora','Hora',`<input id="bl_hora" data-k="hora" type="time" class="in" value="${safe(d.hora)}">`,1).replace('class="f"','class="f half"')}
+   ${fld('duracion','Duración máxima (minutos)',`<input id="bl_duracion" data-k="duracion" type="number" min="5" max="15" class="in" value="${d.duracionMin}">`,1).replace('class="f"','class="f half"')}
+   <div class="f"><label>Plan del día <span class="req">*</span></label>${dlyPlanRadios(d.plan)}</div>`;
+  blModal('Cambiar plan u hora',body,'Guardar cambios',{
+    validate:f=>dlyValidarBase(f,{}),
+    save:f=>dlyRun('editar',{id:d.idDaily,datos:{hora:f.querySelector('[data-k="hora"]').value,duracionMin:Number(f.querySelector('[data-k="duracion"]').value),plan:f.querySelector('input[name=dlyPlan]:checked').value}})});
+  dlyPlanSync(document.getElementById('fmodal'))}
+function formCancelarDaily(d){
+  blModal(`Cancelar Daily del ${fd(d.fecha)}`,fld('motivo','Motivo',`<textarea id="bl_motivo" data-k="motivo" class="in" maxlength="500" placeholder="Ej.: feriado, examen, el equipo no tiene clases"></textarea>`,1),'Cancelar Daily',{
+    validate:f=>f.querySelector('[data-k="motivo"]').value.trim()?{}:{motivo:'Escribe el motivo de la cancelación.'},
+    save:f=>dlyRun('cancelar',{id:d.idDaily,motivo:f.querySelector('[data-k="motivo"]').value.trim()})},true)}
+function formFinalizarDaily(d){
+  const asinc=d.estado==='Programada'&&d.plan==='C';
+  const marcado=m=>m.asistio===true||(m.asistio==null&&m.envioActualizacion&&!m.avisoAusencia);
+  const body=`
+   ${asinc?'<p class="hint" style="margin:0 0 4px">Daily asincrónica: marca a quienes respondieron en Kadencia.</p>':''}
+   <div class="f" data-f="asistentes"><label>Asistencia</label><div class="grid g2" style="gap:8px">${DLY.equipo.map(m=>`<label class="chk"><input type="checkbox" data-asis value="${m.idUsuario}"${marcado(m)?' checked':''}> ${safe(m.nombre)} <span class="hint">· ${safe(m.rolProyecto)}${m.envioActualizacion?' · respondió':''}${m.avisoAusencia?' · avisó que no llega':''}</span></label>`).join('')||'<span class="hint">El proyecto no tiene integrantes.</span>'}</div></div>
+   ${fld('minuta','Minuta',`<textarea id="bl_minuta" data-k="minuta" class="in" rows="5" placeholder="Temas tratados, acuerdos y cómo se van a atender los impedimentos"></textarea>`,1)}
+   <p class="hint">Al guardar, la Daily queda “Realizada” con la asistencia, la duración y los impedimentos del día.</p>`;
+  blModal(asinc?`Cerrar Daily asincrónica del ${fd(d.fecha)}`:`Finalizar Daily del ${fd(d.fecha)}`,body,'Guardar minuta',{
+    validate:f=>f.querySelector('[data-k="minuta"]').value.trim()?{}:{minuta:'Escribe la minuta: los acuerdos y lo más importante.'},
+    save:f=>dlyRun('finalizar',{id:d.idDaily,asistentes:[...f.querySelectorAll('[data-asis]:checked')].map(c=>Number(c.value)),minuta:f.querySelector('[data-k="minuta"]').value.trim()})})}
+function formAusencia(d){
+  blModal(`No podré asistir · Daily del ${fd(d.fecha)}`,`<p class="hint" style="margin:0 0 4px">El Scrum Master verá tu aviso con tiempo. Si varios no pueden llegar, puede pasar la Daily al Plan B (virtual) o C (asincrónica).</p>
+   ${fld('motivo','Motivo',`<textarea id="bl_motivo" data-k="motivo" class="in" maxlength="300" placeholder="Ej.: cita médica, choque con un examen, problema de transporte"></textarea>`,1)}`,'Enviar aviso',{
+    validate:f=>f.querySelector('[data-k="motivo"]').value.trim()?{}:{motivo:'Escribe el motivo, aunque sea corto.'},
+    save:f=>dlyRun('ausencia',{id:d.idDaily,motivo:f.querySelector('[data-k="motivo"]').value.trim()})},true)}
+async function dlyRun(kind,p){
+  try{
+    const msg=await DLY_ACTIONS[kind](p);
+    window._quiet=true;render();window._quiet=false;
+    if(msg)toast(esc(msg),kind==='cancelar'?'info':'ok');
+    return true;
+  }catch(e){toast(esc(e.message),'warn');return false}
+}
+document.getElementById('root').addEventListener('click',async e=>{const b=e.target.closest('button[data-dly]');if(!b||b.disabled||cur!=='hu13'||!DLY_ACTIONS)return;e.preventDefault();
+  const k=b.dataset.dly,d=dlySel();
+  if(k==='programar')return formProgramar();
+  if(k==='ver'){b.disabled=true;return dlyRun('ver',{id:b.dataset.id})}
+  if(!d)return;
+  if(k==='editar')return formEditarDaily(d);
+  if(k==='cancelar')return formCancelarDaily(d);
+  if(k==='finalizar')return formFinalizarDaily(d);
+  if(k==='ausencia')return formAusencia(d);
+  if(k==='iniciar'&&!await askConfirm('Iniciar Daily',`Empieza la Daily del ${fd(d.fecha)} con el Plan ${d.plan} (${(DLY_PLAN[d.plan]||[''])[0].toLowerCase()}). El cronómetro cuenta hasta ${d.duracionMin} minutos.`,'Iniciar'))return;
+  if(k==='enviar'){const g=id=>document.getElementById(id),q1=g('dq1').value.trim(),q2=g('dq2').value.trim(),q3=g('dq3').value.trim();
+    const err=(id,t)=>{const h=document.querySelector(`[data-err="${id}"]`);g(id).classList.toggle('err',!!t);if(h){h.textContent=t||'';h.hidden=!t;h.style.display=t?'block':'none'}};
+    err('dq1',q1?'':'Cuéntale al equipo qué terminaste.');err('dq2',q2?'':'Indica en qué vas a trabajar hoy.');if(!q1||!q2)return;
+    b.disabled=true;const prev=b.innerHTML;b.innerHTML='<span class="spinner"></span>';
+    if(!await dlyRun('enviar',{id:d.idDaily,datos:{queTermine:q1,queHareHoy:q2,impedimento:q3}})&&b.isConnected){b.disabled=false;b.innerHTML=prev}return}
+  b.disabled=true;const prev=b.innerHTML;b.innerHTML='<span class="spinner"></span>';
+  if(!await dlyRun(k,{id:d.idDaily})&&b.isConnected){b.disabled=false;b.innerHTML=prev}});
+document.getElementById('root').addEventListener('change',async e=>{const s=e.target.closest('select[data-dly-sprint]');if(!s||cur!=='hu13'||!DLY_ACTIONS)return;
+  s.disabled=true;await dlyRun('sprint',{id:s.value});});
+{const d13=S.hu13;
+ S.hu13={...d13,c:()=>IS_DEMO?d13.c():dlyV('c'),a:()=>IS_DEMO?d13.a():dlyV('a')};}
+
 /* ===== HU-14 Sprint Review ===== */
 S.hu14={t:'Sprint Review',hu:'Como equipo, quiero demostrar el incremento del Sprint y recibir retroalimentación del cliente para decidir qué se acepta y qué vuelve al backlog.',resp:'Equipo · requerimiento adicional',
 c:()=>shell('s','hu14','Portal de Matrícula CUC / <b>Sprint Review</b>',`
@@ -1609,7 +1989,7 @@ function wire(root){
   }));
   root.querySelectorAll('.modal header .muted').forEach(x=>{x.style.cursor='pointer';x.onclick=()=>{const m=x.closest('.modal-back');m.style.transition='opacity .3s';m.style.opacity='0';setTimeout(()=>m.remove(),300)}});
   // Kanban arrastrable (vista cliente HU-08)
-  const kan=root.querySelector('.kan');
+  const kan=root.querySelector('.kan:not([data-kb])'); // el tablero conectado (data-kb) maneja su propio arrastre
   if(kan){
     kan.querySelectorAll('.drop').forEach(d=>d.remove());
     kan.querySelectorAll('.tk').forEach(t=>{t.classList.remove('drag');t.draggable=true;
@@ -1924,6 +2304,12 @@ window.Kadencia={
   sprints:{get state(){return SPR},set(st){SPR=st},get actions(){return SPR_ACTIONS},set actions(a){SPR_ACTIONS=a}},
   // HU-07: estado de las tareas y acciones que define tareas.page.js
   tareas:{get state(){return TAR},set(st){TAR=st},get actions(){return TAR_ACTIONS},set actions(a){TAR_ACTIONS=a}},
+  // HU-08: estado del tablero y acciones que define kanban.page.js
+  kanban:{get state(){return KB},set(st){KB={...KB,...st}},get actions(){return KB_ACTIONS},set actions(a){KB_ACTIONS=a}},
+  // HU-11: estado de la retrospectiva y acciones que define retrospectiva.page.js
+  retro:{get state(){return RT},set(st){RT=st},get actions(){return RT_ACTIONS},set actions(a){RT_ACTIONS=a}},
+  // HU-13: estado de la Daily Scrum y acciones que define daily.page.js
+  daily:{get state(){return DLY},set(st){DLY=st},get actions(){return DLY_ACTIONS},set actions(a){DLY_ACTIONS=a}},
   // HU-16: estado del Planning Poker y acciones que define poker.page.js (set mezcla los cambios con el estado actual)
   poker:{get state(){return POK},set(p){POK={...POK,...p}},get actions(){return POK_ACTIONS},set actions(a){POK_ACTIONS=a}},
   render:()=>{window._quiet=true;render();window._quiet=false},

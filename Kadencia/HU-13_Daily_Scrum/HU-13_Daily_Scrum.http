@@ -1,0 +1,65 @@
+@api = https://localhost:7113/graphql
+# El token se obtiene con el login de la HU-01 (https://localhost:7068/graphql)
+@token = PEGAR_TOKEN_AQUI
+
+### Ping
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "{ ping }" }
+
+### Sprints que pueden tener Daily
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarSprintsDaily { idSprint nombre nombreProyecto estado fechaInicio fechaFin } }" }
+
+### Programar la Daily (Scrum Master): lunes a viernes a las 08:30, 15 min, Plan A
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { programarDailies(input: { idSprint: 1, hora: \"08:30\", duracionMin: 15, plan: \"A\", dias: [1,2,3,4,5] }) }" }
+
+### Dailies del Sprint
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarDailies(idSprint: 1) { idDaily fecha hora duracionMin plan estado actualizaciones asistentes totalEquipo duracionReal impedimentosNuevos } }" }
+
+### Responder las tres preguntas (cualquier integrante del proyecto)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { enviarActualizacion(input: { idDaily: 1, queTermine: \"Terminé la T-03\", queHareHoy: \"Empiezo la T-04\", impedimento: \"Ninguno\" }) }" }
+
+### Iniciar la Daily de hoy (Scrum Master)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { iniciarDaily(idDaily: 1) }" }
+
+### Finalizar con asistencia y minuta (Scrum Master)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { finalizarDaily(input: { idDaily: 1, asistentes: [3, 4, 5], minuta: \"Sin bloqueos. Se revisó el avance de la HU-02.\" }) }" }
+
+### Avisar que no podré asistir (integrante del proyecto, antes de que empiece la Daily)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { avisarAusencia(idDaily: 2, motivo: \"Tengo cita médica\") }" }
+
+### Retirar el aviso (sí podré asistir)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { retirarAusencia(idDaily: 2) }" }

@@ -1,0 +1,51 @@
+@api = https://localhost:7111/graphql
+# El token se obtiene con el login de la HU-01 (https://localhost:7068/graphql)
+@token = PEGAR_TOKEN_AQUI
+
+### Ping
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "{ ping }" }
+
+### Sprints con su retrospectiva (selector e historial)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarRetrospectivas { idSprint nombreSprint estadoSprint idRetro estadoRetro positivos mejoras ideas acciones accionesCumplidas } }" }
+
+### Abrir la retrospectiva de un Sprint (Scrum Master)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { abrirRetrospectiva(idSprint: 1) }" }
+
+### Agregar un aporte (positivo, mejora o accion)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { agregarItemRetro(input: { idRetro: 1, categoria: \"positivo\", descripcion: \"Las dailies se hicieron a tiempo\" }) }" }
+
+### Acción acordada con responsable y fecha (Scrum Master)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { agregarAccionRetro(input: { idRetro: 1, descripcion: \"Revisar pull requests antes de las 12:00\", idResponsable: 4, fechaLimite: \"2026-12-20\" }) }" }
+
+### Detalle de la retrospectiva
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ itemsRetro(idRetro: 1) { categoria descripcion nombre } accionesRetro(idRetro: 1) { descripcion responsable fechaLimite estado } resumenRetro(idRetro: 1) { nombre horasPlanificadas horasReales tareasFinalizadas tareas } }" }
+
+### Cerrar la retrospectiva (Scrum Master)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { cerrarRetrospectiva(idRetro: 1) }" }

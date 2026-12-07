@@ -3,35 +3,11 @@
     "Name": "Todas las APIs",
     "Projects": [
       {
-        "Path": "HU-01_InicioSesion\\HU-01_InicioSesion.csproj",
+        "Path": "HU-08_Tablero_Kanban\\HU-08_Tablero_Kanban.csproj",
         "Action": "Start"
       },
       {
-        "Path": "HU-02_Gestion_usuarios_roles\\HU-02_Gestion_usuarios_roles.csproj",
-        "Action": "Start"
-      },
-      {
-        "Path": "HU-03_Proyectos\\HU-03_Proyectos.csproj",
-        "Action": "Start"
-      },
-      {
-        "Path": "HU-04_Historias_Usuario\\HU-04_Historias_Usuario.csproj",
-        "Action": "Start"
-      },
-      {
-        "Path": "HU-05_Sprints\\HU-05_Sprints.csproj",
-        "Action": "Start"
-      },
-      {
-        "Path": "HU-06_Historias_Sprints\\HU-06_Historias_Sprints.csproj",
-        "Action": "Start"
-      },
-      {
-        "Path": "HU-07_Tareas\\HU-07_Tareas.csproj",
-        "Action": "Start"
-      },
-      {
-        "Path": "PlanningPoker\\PlanningPoker.csproj",
+        "Path": "HU-11_Retrospectiva\\HU-11_Retrospectiva.csproj",
         "Action": "Start"
       }
     ]

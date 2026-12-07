@@ -3,3 +3,8 @@ obj/
 .vs/
 *.user
 Properties/PublishProfiles/
+
+bin/
+obj/
+.vs/
+*.user

@@ -1,0 +1,30 @@
+@api = https://localhost:7108/graphql
+# El token se obtiene con el login de la HU-01 (https://localhost:7068/graphql)
+@token = PEGAR_TOKEN_AQUI
+
+### Ping
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "{ ping }" }
+
+### Sprints con tablero
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarSprintsTablero { idSprint nombre nombreProyecto estado } }" }
+
+### Tarjetas del Sprint
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ tableroSprint(idSprint: 1) { idTarea codigo titulo codigoHistoria responsable estado horasReales estimacionHoras bloqueada } }" }
+
+### Mover una tarjeta a "En progreso"
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { moverTarea(idTarea: 1, estado: \"En progreso\") }" }

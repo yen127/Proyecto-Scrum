@@ -7,7 +7,7 @@
 //  En modo demo no se hace nada: la pantalla muestra un aviso.
 // =====================================================================
 import { isDemo } from '../api.js?v=20261124a';
-import * as api from '../services/poker.service.js?v=20261125a';
+import * as api from '../services/poker.service.js?v=20261130a';
 
 const K = window.Kadencia;
 
