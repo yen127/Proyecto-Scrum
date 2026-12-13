@@ -567,3 +567,7 @@ a.btn{text-decoration:none;color:inherit}
 .pk-opt input{margin-top:3px;flex:none}
 @media (max-width:560px){.pk-card{width:52px;height:76px;font-size:22px}.pk-table{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}
 @media (prefers-reduced-motion:reduce){.pk-face.up{animation:none}.pk-card{transition:none}}
+
+/* ===== HU-09 · Impedimentos y HU-10 · Dashboard ===== */
+tr.imp-hl>td{background:var(--accent-soft)}
+.dash-chart text{font-family:var(--f-mono);font-size:10px;fill:var(--muted)}
