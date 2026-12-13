@@ -1,0 +1,72 @@
+@api = https://localhost:7109/graphql
+# El token se obtiene con el login de la HU-01 (https://localhost:7068/graphql)
+@token = PEGAR_TOKEN_AQUI
+
+### Ping
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "{ ping }" }
+
+### Mis proyectos (con bloqueos vigentes)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarProyectosImpedimentos { idProyecto codigo nombre miRol vigentes } }" }
+
+### Impedimentos del proyecto
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarImpedimentos(idProyecto: 3) { idImpedimento descripcion prioridad estado reportadoPor responsable codigoTarea solucionAprobada diasAbierto vencido idDaily } }" }
+
+### Los que importan a un Sprint (los usa la Daily Scrum)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ impedimentosSprint(idSprint: 7) { idImpedimento descripcion estado prioridad idReportadoPor idDaily } }" }
+
+### Opciones del formulario
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ historiasImpedimento(idProyecto: 3) { idHistoria codigo titulo } tareasImpedimento(idProyecto: 3) { idTarea codigo titulo idHistoria } responsablesImpedimento(idProyecto: 3) { idUsuario nombre rolProyecto } }" }
+
+### Registrar un impedimento (descripción y prioridad obligatorias)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($i: ImpedimentoInput!) { registrarImpedimento(input: $i) { idImpedimento mensaje } }", "variables": { "i": { "idProyecto": 3, "descripcion": "Sin acceso al servidor de pruebas", "prioridad": "Alta", "idTarea": 3 } } }
+
+### Asignar responsable de atención (Scrum Master)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { asignarResponsable(idImpedimento: 1, idResponsable: 12) }" }
+
+### Resolver: la solución y la fecha son obligatorias (aprobar: true termina el bloqueo de una vez)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation($i: ResolverImpedimentoInput!) { resolverImpedimento(input: $i) }", "variables": { "i": { "idImpedimento": 1, "solucion": "Se habilitó el acceso", "fechaSolucion": "2026-12-10", "aprobar": false } } }
+
+### Aprobar la solución (el bloqueo termina y la tarea se libera)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { aprobarSolucion(idImpedimento: 1) }" }
+
+### Reabrir (la solución no sirvió)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "mutation { reabrirImpedimento(idImpedimento: 1) }" }

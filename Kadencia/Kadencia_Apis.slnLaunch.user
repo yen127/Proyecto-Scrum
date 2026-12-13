@@ -3,11 +3,15 @@
     "Name": "Todas las APIs",
     "Projects": [
       {
-        "Path": "HU-08_Tablero_Kanban\\HU-08_Tablero_Kanban.csproj",
+        "Path": "HU-09_Impedimentos\\HU-09_Impedimentos.csproj",
         "Action": "Start"
       },
       {
-        "Path": "HU-11_Retrospectiva\\HU-11_Retrospectiva.csproj",
+        "Path": "HU-10_Dashboard\\HU-10_Dashboard.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "HU-01_InicioSesion\\HU-01_InicioSesion.csproj",
         "Action": "Start"
       }
     ]

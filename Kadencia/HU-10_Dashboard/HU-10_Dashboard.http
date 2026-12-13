@@ -1,0 +1,23 @@
+@api = https://localhost:7110/graphql
+# El token se obtiene con el login de la HU-01 (https://localhost:7068/graphql)
+@token = PEGAR_TOKEN_AQUI
+
+### Ping
+POST {{api}}
+Content-Type: application/json
+
+{ "query": "{ ping }" }
+
+### Sprints disponibles (el actual primero)
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ listarSprintsDashboard { idSprint codigoProyecto numero nombre estado fechaInicio fechaFin } }" }
+
+### Dashboard de un Sprint
+POST {{api}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "query": "{ dashboardSprint(idSprint: 7) { nombre estado diaActual diasTotal pctAvance tareasTotal tareasFinalizadas horasEstimadas horasFinalizadas historiasTotal historiasTerminadas impedimentosVigentes impedimentosAlta tareasPorEstado { estado cantidad horas } burndown { fecha dia restanteIdeal restanteReal } carga { nombre tareas horasAsignadas horasFinalizadas } historias { codigo estado tareas tareasFinalizadas horas horasFinalizadas } proyecto { puntosTotal puntosTerminados sprintsCerrados velocidad } misTareas { codigo titulo estado bloqueada } } }" }

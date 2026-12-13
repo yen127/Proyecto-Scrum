@@ -7,4 +7,6 @@
   <Project Path="HU-06_Historias_Sprints/HU-06_Historias_Sprints.csproj" />
   <Project Path="HU-07_Tareas/HU-07_Tareas.csproj" />
   <Project Path="PlanningPoker/PlanningPoker.csproj" />
+  <Project Path="HU-09_Impedimentos/HU-09_Impedimentos.csproj" />
+  <Project Path="HU-10_Dashboard/HU-10_Dashboard.csproj" />
 </Solution>
